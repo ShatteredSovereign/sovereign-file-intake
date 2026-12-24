@@ -1,0 +1,12 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+## [0.1.0] - 2026-12-24
+
+### Added
+- Magic-byte and container sniffing (`src/sniff.ts`) for PDF, OOXML (DOCX/XLSX/PPTX), ZIP/EPUB/JAR, legacy OLE2 (DOC/XLS/PPT), images (PNG/JPEG/GIF/WebP/BMP/TIFF), archives (gzip/tar/7z/rar/bzip2/xz), executables (PE/ELF/Mach-O), SQLite, and structured text (JSON/XML/HTML/CSV/TSV/Markdown/plain text).
+- Safe text decoding (`src/decode.ts`) with strict UTF-8, UTF-8/UTF-16/UTF-32 BOM handling, explicit flagged Windows-1252 fallback (`legacy_encoding_fallback`), and NUL/control-char detection.
+- Intake router (`src/router.ts`) with bounded 64 KiB head/tail slice reads, symlink/non-regular file rejection via `lstat`, size caps, extension mismatch detection, polyglot detection, and routing to the Sovereign extraction suite.
+- CLI (`sovereign-file-intake`) with `inspect`, manual-only `check-update`, and redacted `feedback` issue URL generation.
+- Reproducible 2,500-file seeded benchmark and hostile stress suite (`scripts/benchmark.mjs` -> `docs/BENCHMARK.md`).

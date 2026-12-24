@@ -1,0 +1,32 @@
+# Contributing
+
+## Setup
+
+```sh
+npm ci
+npm run verify
+npm run smoke
+```
+
+`verify` runs TypeScript strict typechecking, ESLint (zero warnings), Vitest with coverage thresholds, and the production build.
+
+## Module Layout
+
+| File | Responsibility |
+| --- | --- |
+| `src/index.ts` | Public library entry point. |
+| `src/types.ts` | Public TypeScript contracts. |
+| `src/sniff.ts` | Bounded magic-byte, container (ZIP/OOXML/OLE2), polyglot, and structured text sniffing. |
+| `src/decode.ts` | Safe UTF-8/UTF-16/UTF-32 decoding, flagged Windows-1252 fallback, NUL & control-char checks. |
+| `src/router.ts` | Symlink-safe bounded file inspection, extension mismatch detection, size caps, and Sovereign suite routing. |
+| `src/crossHints.ts` | Neutral stderr diagnostic cross-hints on real mismatch error paths only. |
+| `src/feedback.ts` | Secret/path redaction and pre-filled GitHub issue URL builder. |
+| `src/checkUpdate.ts` | Manual-only npm registry update check. |
+| `src/format.ts` | Deterministic text and JSON formatters. |
+| `src/cli.ts`, `src/bin.ts` | Argument parsing, command dispatch, and executable entry point. |
+
+## Standards
+
+- Deep, cohesive modules with strict TypeScript (no `any`, explicit return types, `import type`).
+- Zero runtime dependencies.
+- Unit, integration, stress, and red-team tests for every feature and security boundary.

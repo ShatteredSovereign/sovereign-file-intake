@@ -1,0 +1,113 @@
+# sovereign-file-intake
+
+[![CI](https://github.com/ShatteredSovereign/sovereign-file-intake/actions/workflows/ci.yml/badge.svg)](https://github.com/ShatteredSovereign/sovereign-file-intake/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Node.js >= 22.12](https://img.shields.io/badge/node-%3E%3D22.12.0-brightgreen.svg)](package.json)
+
+Dependency-free file intake router for Node.js. Inspects magic bytes, ZIP/OOXML entries, OLE2 compound headers, polyglot markers, and text encodings using bounded 64 KiB slice reads before files reach downstream parsers.
+
+![sovereign-file-intake terminal demo](docs/demo.gif)
+
+## Why
+
+Filename extensions lie. Clients rename PDFs to `.docx`, upload HTML 502 error pages as `.csv`, ship Windows-1252 exports that silently corrupt under naive UTF-8 decoding, and occasionally submit disguised executables or PDF+ZIP polyglots. `sovereign-file-intake` sits at the front door of an ingestion pipeline and produces a deterministic routing decision without loading multi-gigabyte files into memory.
+
+## Features
+
+- **Zero runtime dependencies** (`"dependencies": {}`), TypeScript ESM, Node >= 22.12.
+- **Bounded reads**: Reads only 64 KiB head/tail slices (plus one 64 KiB OLE2 directory sector read when needed) so multi-GB files never OOM.
+- **Format & container detection**:
+  - Documents: PDF (`%PDF-`), OOXML (`docx`, `xlsx`, `pptx` via ZIP entry inspection), legacy OLE2 (`doc`, `xls`, `ppt`, generic `ole2` via UTF-16LE directory entry inspection).
+  - Executables: PE (`MZ`), ELF (`\x7fELF`), Mach-O (32/64/fat) — routed to `reject` and flagged `executable_disguised` when hidden under a non-executable extension.
+  - Images & Archives & DBs: PNG, JPEG, GIF, WebP, BMP, TIFF, ZIP, EPUB, JAR, gzip, tar, 7z, rar, bzip2, xz, SQLite.
+  - Structured text: JSON, HTML, XML, CSV, TSV, Markdown, plain text.
+- **Safe text decoding**: Strict UTF-8, UTF-8/UTF-16/UTF-32 BOM handling, explicit flagged Windows-1252 fallback (`legacy_encoding_fallback`), and NUL/control-char detection (`null_bytes_in_text`, `binary_as_text`).
+- **Adversarial checks**: Extension mismatch detection, PDF+ZIP / image+ZIP / ZIP+PDF polyglot flagging, truncated header detection, size-cap enforcement, and `lstat` rejection of symlinks/directories/FIFOs.
+
+## Install
+
+> Not published to npm yet (OIDC Trusted Publishing setup pending). Clone and build locally, or install from GitHub:
+
+```sh
+git clone https://github.com/ShatteredSovereign/sovereign-file-intake.git
+cd sovereign-file-intake
+npm ci
+npm run build
+```
+
+## CLI Usage
+
+```sh
+# Inspect one or more files (human-readable)
+sovereign-file-intake inspect invoice.pdf report.docx legacy.csv
+
+# Machine-readable JSON with size cap, text decoding, and CI exit code 2 on mismatch/reject
+sovereign-file-intake inspect ./uploads/* --json --max-bytes 10485760 --decode --fail-on-mismatch
+
+# Manual-only update check (zero background network calls)
+sovereign-file-intake check-update --json
+
+# Generate a redacted pre-filled GitHub issue URL
+sovereign-file-intake feedback --bug --title "Unexpected route" --summary "..."
+```
+
+## Library Usage
+
+```ts
+import { inspectFile, inspectBuffer, decodeText } from "sovereign-file-intake";
+
+const decision = await inspectFile("./uploads/report.docx", {
+  maxBytes: 25 * 1024 * 1024,
+  decode: false,
+});
+
+// decision:
+// {
+//   path: "./uploads/report.docx",
+//   name: "report.docx",
+//   sizeBytes: 14288,
+//   declaredExtension: ".docx",
+//   detectedType: "pdf",
+//   mimeType: "application/pdf",
+//   route: "pdf",
+//   recommendedTool: "sovereign-pdf-extract",
+//   mismatch: true,
+//   reviewFlags: ["extension_mismatch"]
+// }
+```
+
+## Sovereign Suite Routing
+
+| Route | Detected Types | `recommendedTool` |
+| --- | --- | --- |
+| `pdf` | `pdf` | [`sovereign-pdf-extract`](https://github.com/ShatteredSovereign/sovereign-pdf-extract) |
+| `ooxml` | `docx`, `xlsx`, `pptx` | [`sovereign-ooxml-text-extract`](https://github.com/ShatteredSovereign/sovereign-ooxml-text-extract) |
+| `legacy-office` | `doc`, `xls`, `ppt`, `ole2` | `sovereign-legacy-office-extract` |
+| `text` | `json`, `xml`, `html`, `csv`, `tsv`, `markdown`, `text` | `null` (use `decode: true` or `decodeText`) |
+| `image` | `png`, `jpeg`, `gif`, `webp`, `bmp`, `tiff` | `null` |
+| `archive` | `zip`, `epub`, `jar`, `gzip`, `tar`, `7z`, `rar`, `bzip2`, `xz` | `null` |
+| `reject` | `pe`, `elf`, `macho`, symlinks, directories, unreadable files | `null` |
+| `unknown` | `sqlite`, `empty`, unknown binary | `null` |
+
+## Benchmark and Stress Suite
+
+Reproduce locally with `npm run build && npm run benchmark`. Full report: [`docs/BENCHMARK.md`](docs/BENCHMARK.md).
+
+- **Corpus**: 2,500 seeded files across 14 genuine and hostile categories (seed `20261224`).
+- **Results**: 7,866 files/sec (317.8 ms total), 0.073 ms p50 latency, 1.270 ms p99 latency, 60.3 MiB peak RSS, 0 unhandled crashes or throws.
+
+## Known Limits
+
+- Bounded 64 KiB head/tail sniffing means a ZIP archive with >512 entries whose OOXML markers live exclusively in the middle of the archive outside both slices will classify as plain `zip`.
+- Polyglot detection checks head and tail slices for secondary ZIP/PDF container signatures; deeply embedded middle-of-file polyglots are out of scope for bounded header sniffing.
+- Magic-byte inspection is an intake routing and hygiene layer, not an antivirus engine or sandbox.
+
+## Feedback and Support
+
+- Star or watch on GitHub: [ShatteredSovereign/sovereign-file-intake](https://github.com/ShatteredSovereign/sovereign-file-intake)
+- Bugs and feature requests: [Open an issue](https://github.com/ShatteredSovereign/sovereign-file-intake/issues/new/choose) (or run `sovereign-file-intake feedback`)
+- Security vulnerabilities: see [`SECURITY.md`](SECURITY.md)
+
+## License
+
+[MIT](LICENSE)
