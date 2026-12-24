@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "1.0.0",
+  "maxFileLoc": 212,
+  "maxFunctionLoc": 30,
+  "maxParams": 4,
+  "maxNestingDepth": 2,
+  "maxCyclomatic": 8,
+  "maxCognitive": 8,
+  "maxFileCognitive": 63,
+  "circularImports": 0,
+  "swallowedCatches": 0,
+  "explicitAny": 0,
+  "minFileCoveragePct": 91.75
+}

@@ -1,3 +1,8 @@
+/**
+ * Pre-filled GitHub issue URL builder for user-reviewed feedback.
+ *
+ * @packageDocumentation
+ */
 import * as os from "node:os";
 import type { FeedbackOptions } from "./types.js";
 

@@ -1,3 +1,8 @@
+/**
+ * Manual npm registry update check for sovereign-file-intake.
+ *
+ * @packageDocumentation
+ */
 import { PACKAGE_VERSION } from "./feedback.js";
 import type { CheckUpdateResult } from "./types.js";
 
@@ -17,6 +22,7 @@ function parseSemver(version: string): readonly [number, number, number] | null 
   return [nums[0] ?? 0, nums[1] ?? 0, nums[2] ?? 0];
 }
 
+/** Return true when `latest` has strictly higher semver precedence than `current`. */
 export function isNewerVersion(latest: string, current: string): boolean {
   const l = parseSemver(latest);
   const c = parseSemver(current);
@@ -28,6 +34,7 @@ export function isNewerVersion(latest: string, current: string): boolean {
   return l[2] > c[2];
 }
 
+/** Optional HTTP client and timeout overrides for {@link checkForUpdate}. */
 export interface CheckUpdateOptions {
   readonly currentVersion?: string;
   readonly registryUrl?: string;
@@ -65,7 +72,8 @@ function evaluateLatestVersion(currentVersion: string, latestVersion: string): C
 }
 
 async function parseRegistryResponse(response: Response, currentVersion: string): Promise<CheckUpdateResult> {
-  if (response.status === 404) {
+  const HTTP_NOT_FOUND = 404;
+  if (response.status === HTTP_NOT_FOUND) {
     return makeStatusResult(
       currentVersion,
       "not-published",

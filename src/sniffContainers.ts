@@ -1,3 +1,8 @@
+/**
+ * ZIP, OOXML, ODF, EPUB, OLE2, and polyglot container inspection helpers.
+ *
+ * @packageDocumentation
+ */
 import type { DetectedType } from "./types.js";
 
 const MAX_ZIP_ENTRIES_SCANNED = 512;
@@ -7,6 +12,14 @@ const EPUB_MARKER: readonly number[] = [
   0x61, 0x70, 0x70, 0x6c, 0x69, 0x63, 0x61, 0x74, 0x69, 0x6f, 0x6e, 0x2f, 0x65, 0x70, 0x75, 0x62,
 ];
 
+const HIGH_BYTE_SHIFT = 24;
+const ZIP_LOCAL_HEADER_BYTES = 30;
+const EPUB_SCAN_WINDOW_BYTES = 256;
+const OLE2_DIR_ENTRY_BYTES = 128;
+const OLE2_NAME_MAX_BYTES = 64;
+const OLE2_MIN_HEADER_BYTES = 512;
+
+/** Return true when `buf` starts with `pattern` at `offset`. */
 export function startsWithBytes(buf: Uint8Array, sig: readonly number[], offset = 0): boolean {
   if (buf.length < offset + sig.length) return false;
   for (let i = 0; i < sig.length; i++) {
@@ -15,6 +28,7 @@ export function startsWithBytes(buf: Uint8Array, sig: readonly number[], offset 
   return true;
 }
 
+/** Find the first offset of `needle` inside `haystack` between `start` and `maxEnd`, or -1. */
 export function indexOfBytes(buf: Uint8Array, sig: readonly number[], start = 0, limit = buf.length): number {
   const end = Math.min(buf.length, limit) - sig.length;
   for (let i = start; i <= end; i++) {
@@ -23,23 +37,26 @@ export function indexOfBytes(buf: Uint8Array, sig: readonly number[], start = 0,
   return -1;
 }
 
+/** Read an unsigned 16-bit little-endian integer from `buf` at `offset`. */
 export function readUInt16LE(buf: Uint8Array, offset: number): number {
   return (buf[offset] ?? 0) | ((buf[offset + 1] ?? 0) << 8);
 }
 
+/** Read an unsigned 32-bit little-endian integer from `buf` at `offset`. */
 export function readUInt32LE(buf: Uint8Array, offset: number): number {
   return (
     ((buf[offset] ?? 0) |
       ((buf[offset + 1] ?? 0) << 8) |
       ((buf[offset + 2] ?? 0) << 16) |
-      ((buf[offset + 3] ?? 0) << 24)) >>>
+      ((buf[offset + 3] ?? 0) << HIGH_BYTE_SHIFT)) >>>
     0
   );
 }
 
+/** Read an unsigned 32-bit big-endian integer from `buf` at `offset`. */
 export function readUInt32BE(buf: Uint8Array, offset: number): number {
   return (
-    (((buf[offset] ?? 0) << 24) |
+    (((buf[offset] ?? 0) << HIGH_BYTE_SHIFT) |
       ((buf[offset + 1] ?? 0) << 16) |
       ((buf[offset + 2] ?? 0) << 8) |
       (buf[offset + 3] ?? 0)) >>>
@@ -47,6 +64,7 @@ export function readUInt32BE(buf: Uint8Array, offset: number): number {
   );
 }
 
+/** Return true when the first `limit` bytes contain NUL or non-text control bytes. */
 export function hasBinaryBytesInPrefix(buf: Uint8Array, maxLen: number): boolean {
   const end = Math.min(buf.length, maxLen);
   for (let i = 0; i < end; i++) {
@@ -90,7 +108,7 @@ function extractZipEntryNames(buf: Uint8Array): string[] {
   const decoder = new TextDecoder("utf-8", { fatal: false });
   let pos = 0;
 
-  while (pos + 30 <= buf.length && names.length < MAX_ZIP_ENTRIES_SCANNED) {
+  while (pos + ZIP_LOCAL_HEADER_BYTES <= buf.length && names.length < MAX_ZIP_ENTRIES_SCANNED) {
     const header = findNextZipHeader(buf, pos);
     if (header === null) break;
     const entry = readZipEntryAt(buf, header.idx, header.isCentralDir, decoder);
@@ -110,9 +128,10 @@ function classifyOoxmlEntries(names: readonly string[]): DetectedType | null {
 
 function isEpubEntries(names: readonly string[], head: Uint8Array): boolean {
   if (!names.includes("mimetype")) return false;
-  return indexOfBytes(head, EPUB_MARKER, 0, 256) !== -1 || names.includes("META-INF/container.xml");
+  return indexOfBytes(head, EPUB_MARKER, 0, EPUB_SCAN_WINDOW_BYTES) !== -1 || names.includes("META-INF/container.xml");
 }
 
+/** Classify a ZIP container (OOXML, ODF, EPUB, or generic ZIP) from its entry names. */
 export function classifyZipEntries(head: Uint8Array, tail?: Uint8Array): DetectedType {
   const names = extractZipEntryNames(head);
   if (tail && tail !== head) {
@@ -128,10 +147,10 @@ export function classifyZipEntries(head: Uint8Array, tail?: Uint8Array): Detecte
 function extractOle2EntryNames(slice: Uint8Array): string[] {
   const names: string[] = [];
   const decoder = new TextDecoder("utf-16le", { fatal: false });
-  for (let offset = 0; offset + 128 <= slice.length; offset += 128) {
+  for (let offset = 0; offset + OLE2_DIR_ENTRY_BYTES <= slice.length; offset += OLE2_DIR_ENTRY_BYTES) {
     const nameByteLen = readUInt16LE(slice, offset + 64);
     const objType = slice[offset + 66] ?? 0;
-    if (objType === 0 || nameByteLen < 2 || nameByteLen > 64 || nameByteLen % 2 !== 0) continue;
+    if (objType === 0 || nameByteLen < 2 || nameByteLen > OLE2_NAME_MAX_BYTES || nameByteLen % 2 !== 0) continue;
     const decoded = decoder.decode(slice.subarray(offset, offset + nameByteLen - 2));
     if (decoded.length > 0) names.push(decoded);
   }
@@ -142,7 +161,7 @@ function extractOle2EntryNames(slice: Uint8Array): string[] {
  * Computes the file byte offset of the first OLE2 directory sector, if valid.
  */
 export function getOle2DirectoryOffset(head: Uint8Array): number | null {
-  if (head.length < 512 || !startsWithBytes(head, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])) {
+  if (head.length < OLE2_MIN_HEADER_BYTES || !startsWithBytes(head, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])) {
     return null;
   }
   const sectorShift = readUInt16LE(head, 30);
@@ -153,12 +172,13 @@ export function getOle2DirectoryOffset(head: Uint8Array): number | null {
 }
 
 function resolveOle2DirSlice(head: Uint8Array, ole2DirSlice?: Uint8Array): Uint8Array | null {
-  if (ole2DirSlice && ole2DirSlice.length >= 128) return ole2DirSlice;
+  if (ole2DirSlice && ole2DirSlice.length >= OLE2_DIR_ENTRY_BYTES) return ole2DirSlice;
   const dirOffset = getOle2DirectoryOffset(head);
-  if (dirOffset !== null && dirOffset + 128 <= head.length) return head.subarray(dirOffset);
+  if (dirOffset !== null && dirOffset + OLE2_DIR_ENTRY_BYTES <= head.length) return head.subarray(dirOffset);
   return null;
 }
 
+/** Classify an OLE2 compound document (DOC, XLS, PPT, or generic OLE2) from directory entries. */
 export function classifyOle2(head: Uint8Array, ole2DirSlice?: Uint8Array): DetectedType {
   const slice = resolveOle2DirSlice(head, ole2DirSlice);
   if (slice === null) return "ole2";
@@ -173,6 +193,7 @@ function hasSignatureInSlices(sig: readonly number[], head: Uint8Array, tail?: U
   return indexOfBytes(head, sig) !== -1 || (tail !== undefined && indexOfBytes(tail, sig) !== -1);
 }
 
+/** Detect polyglot headers (e.g. ZIP or PDF appended after an image or script prefix). */
 export function detectPolyglot(primary: DetectedType, head: Uint8Array, tail?: Uint8Array): DetectedType[] {
   const hasZip =
     hasSignatureInSlices([0x50, 0x4b, 0x03, 0x04], head, tail) &&

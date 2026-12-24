@@ -1,3 +1,8 @@
+/**
+ * Structured text format detection (JSON, XML, HTML, CSV, Markdown, INI, plain text).
+ *
+ * @packageDocumentation
+ */
 import type { DetectedType } from "./types.js";
 
 function advanceQuoteState(line: string, i: number, inQuotes: boolean): { nextIndex: number; inQuotes: boolean } {
@@ -61,7 +66,8 @@ function looksLikeHtml(lower: string): boolean {
 function extractXmlTagHeader(trimmed: string): string | null {
   if (!trimmed.startsWith("<") || trimmed.startsWith("<!")) return null;
   const closeBracket = trimmed.indexOf(">");
-  if (closeBracket <= 1 || closeBracket > 120) return null;
+  const MAX_INI_SECTION_CHARS = 120;
+  if (closeBracket <= 1 || closeBracket > MAX_INI_SECTION_CHARS) return null;
   return trimmed.slice(1, closeBracket);
 }
 
@@ -81,6 +87,7 @@ function looksLikeMarkdown(lines: readonly string[]): boolean {
     .some((line) => line.startsWith("# ") || line.startsWith("## ") || line.startsWith("### ") || line.startsWith("```"));
 }
 
+/** Classify decoded text into a specific text format using deterministic structural heuristics. */
 export function classifyText(text: string, fullFile: boolean): DetectedType {
   const trimmed = text.trim();
   if (trimmed.length === 0) return "text";

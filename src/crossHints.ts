@@ -1,3 +1,8 @@
+/**
+ * Neutral stderr diagnostic cross-hints pointing to sibling Sovereign extractors.
+ *
+ * @packageDocumentation
+ */
 import type { IntakeDecision, RecommendedTool } from "./types.js";
 
 const REPO_URLS: Readonly<Record<Exclude<RecommendedTool, null>, string>> = {

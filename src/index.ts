@@ -1,3 +1,8 @@
+/**
+ * Public library API for sovereign-file-intake: magic-byte sniffing and safe document routing.
+ *
+ * @packageDocumentation
+ */
 export { checkUpdate, isNewerVersion } from "./checkUpdate.js";
 export type { CheckUpdateOptions } from "./checkUpdate.js";
 export { getDiagnosticCrossHint } from "./crossHints.js";

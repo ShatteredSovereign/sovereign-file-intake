@@ -1,3 +1,8 @@
+/**
+ * Text decoding, BOM handling, and control-character ratio analysis.
+ *
+ * @packageDocumentation
+ */
 import type { DecodeResult, ReviewFlag, TextEncoding } from "./types.js";
 
 /**
