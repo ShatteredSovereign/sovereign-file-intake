@@ -1,6 +1,6 @@
 {
   "name": "sovereign-file-intake",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Dependency-free file intake router: magic-byte sniffing, container inspection, safe text decoding, mismatch & polyglot detection for Node.js.",
   "license": "MIT",
   "author": "Tyler Tolbert",
