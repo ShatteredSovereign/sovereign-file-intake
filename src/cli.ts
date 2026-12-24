@@ -3,10 +3,11 @@
  *
  * @packageDocumentation
  */
-import { checkUpdate } from "./checkUpdate.js";
+import { handleUpdateCommand } from "./updateCommand.js";
+import type { CommandRunner } from "./updateCommand.js";
 import { getDiagnosticCrossHint } from "./crossHints.js";
 import { buildFeedbackUrl, PACKAGE_VERSION, REPO_URL } from "./feedback.js";
-import { formatDecisionsJson, formatDecisionsText, formatUpdateResult } from "./format.js";
+import { formatDecisionsJson, formatDecisionsText } from "./format.js";
 import { DEFAULT_MAX_BYTES, inspectFiles } from "./router.js";
 import type { FeedbackOptions, InspectOptions, IntakeDecision } from "./types.js";
 
@@ -16,6 +17,10 @@ export interface CliIo {
   readonly stderr: (text: string) => void;
   readonly isTTY: boolean;
   readonly isCI: boolean;
+  readonly fetchImpl?: typeof fetch;
+  readonly scriptPath?: string;
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly commandRunner?: CommandRunner;
 }
 
 function defaultIo(): CliIo {
@@ -38,7 +43,8 @@ export function renderHelp(interactive: boolean): string {
     "",
     "Usage:",
     "  sovereign-file-intake inspect <path...> [--json] [--max-bytes <n>] [--decode] [--fail-on-mismatch]",
-    "  sovereign-file-intake check-update [--json]",
+    "  sovereign-file-intake check-update [--apply] [--dry-run] [--json]",
+    "  sovereign-file-intake update [--dry-run] [--json]",
     "  sovereign-file-intake feedback [--bug | --feature] [--title <text>] [--summary <text>] [--logs <text>]",
     "",
     "Options:",
@@ -155,10 +161,11 @@ async function runInspect(args: readonly string[], io: CliIo): Promise<number> {
 }
 
 async function runCheckUpdate(args: readonly string[], io: CliIo): Promise<number> {
-  const asJson = args.includes("--json");
-  const result = await checkUpdate();
-  io.stdout(formatUpdateResult(result, asJson));
-  return result.status === "error" ? 1 : 0;
+  return handleUpdateCommand("check-update", args, io);
+}
+
+async function runUpdate(args: readonly string[], io: CliIo): Promise<number> {
+  return handleUpdateCommand("update", args, io);
 }
 
 function parseFeedbackArgs(args: readonly string[]): { options?: FeedbackOptions; error?: string } {
@@ -211,6 +218,7 @@ const VERSION_COMMANDS = new Set(["-v", "--version"]);
 const COMMAND_HANDLERS: Readonly<Record<string, (args: readonly string[], io: CliIo) => Promise<number> | number>> = {
   inspect: runInspect,
   "check-update": runCheckUpdate,
+  update: runUpdate,
   feedback: runFeedback,
 };
 

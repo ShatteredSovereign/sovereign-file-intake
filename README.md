@@ -60,6 +60,10 @@ sovereign-file-intake inspect ./uploads/* --json --max-bytes 10485760 --decode -
 # Manual-only update check (zero background network calls)
 sovereign-file-intake check-update --json
 
+# Explicit opt-in self-update (global installs only; local/npx prints the exact upgrade command)
+sovereign-file-intake update --dry-run
+sovereign-file-intake update
+
 # Generate a redacted pre-filled GitHub issue URL
 sovereign-file-intake feedback --bug --title "Unexpected route" --summary "..."
 ```

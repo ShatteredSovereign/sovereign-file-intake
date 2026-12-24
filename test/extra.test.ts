@@ -35,7 +35,7 @@ describe("extended CLI, format, checkUpdate, and edge-case coverage", () => {
     };
 
     expect(await runCli(["--version"], io)).toBe(0);
-    expect(out.at(-1)).toBe("0.1.1");
+    expect(out.at(-1)).toBe("0.2.0");
 
     expect(await runCli(["bogus-cmd"], io)).toBe(1);
     expect(err.at(-1)).toContain("Unknown command");
