@@ -44,32 +44,31 @@ function detectBom(bytes: Uint8Array): { encoding: BomSpec["encoding"]; offset: 
 }
 
 function decodeUtf32(bytes: Uint8Array, littleEndian: boolean): string | null {
-  if (bytes.length % 4 !== 0) {
-    return null;
-  }
+  if (bytes.length % 4 !== 0) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const parts: string[] = [];
   for (let i = 0; i < bytes.length; i += 4) {
     const cp = view.getUint32(i, littleEndian);
-    if (cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) {
-      return null;
-    }
+    if (cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) return null;
     parts.push(String.fromCodePoint(cp));
   }
   return parts.join("");
+}
+
+function decodeWin1252Chunk(bytes: Uint8Array, start: number, end: number): string {
+  const codes = new Array<number>(end - start);
+  for (let i = start; i < end; i++) {
+    const b = bytes[i] ?? 0;
+    codes[i - start] = b >= 0x80 && b <= 0x9f ? (WIN1252_80_9F[b - 0x80] ?? b) : b;
+  }
+  return String.fromCharCode(...codes);
 }
 
 function decodeWindows1252(bytes: Uint8Array): string {
   const chunkSize = 8192;
   const parts: string[] = [];
   for (let start = 0; start < bytes.length; start += chunkSize) {
-    const end = Math.min(bytes.length, start + chunkSize);
-    const codes = new Array<number>(end - start);
-    for (let i = start; i < end; i++) {
-      const b = bytes[i] ?? 0;
-      codes[i - start] = b >= 0x80 && b <= 0x9f ? (WIN1252_80_9F[b - 0x80] ?? b) : b;
-    }
-    parts.push(String.fromCharCode(...codes));
+    parts.push(decodeWin1252Chunk(bytes, start, Math.min(bytes.length, start + chunkSize)));
   }
   return parts.join("");
 }
@@ -92,9 +91,7 @@ function analyzeTextQuality(text: string): {
   readonly hasNullBytes: boolean;
   readonly controlCharRatio: number;
 } {
-  if (text.length === 0) {
-    return { hasNullBytes: false, controlCharRatio: 0 };
-  }
+  if (text.length === 0) return { hasNullBytes: false, controlCharRatio: 0 };
   let hasNullBytes = false;
   let controlCount = 0;
   for (let i = 0; i < text.length; i++) {
@@ -127,45 +124,37 @@ function decodeWithBom(
   return text !== null ? { text, encoding: bom.encoding } : null;
 }
 
+function resolveTextAndEncoding(bytes: Uint8Array): {
+  text: string;
+  encoding: TextEncoding;
+  fallback: boolean;
+} {
+  const bom = detectBom(bytes);
+  const bomDecoded = bom ? decodeWithBom(bytes, bom) : null;
+  if (bomDecoded !== null) return { ...bomDecoded, fallback: false };
+
+  const strictUtf8 = tryFatalDecode(bytes, "utf-8");
+  if (strictUtf8 !== null) return { text: strictUtf8, encoding: "utf-8", fallback: false };
+
+  return { text: decodeWindows1252(bytes), encoding: "windows-1252", fallback: true };
+}
+
 /**
  * Safely decodes bytes to text.
  * Attempts BOM-directed Unicode or strict UTF-8 first, then falls back to
  * Windows-1252 with an explicit `legacy_encoding_fallback` review flag.
  */
 export function decodeText(bytes: Uint8Array): DecodeResult {
-  const flags: ReviewFlag[] = [];
-  let text: string;
-  let encoding: TextEncoding;
+  const resolved = resolveTextAndEncoding(bytes);
+  const flags: ReviewFlag[] = resolved.fallback ? ["legacy_encoding_fallback"] : [];
 
-  const bom = detectBom(bytes);
-  const bomDecoded = bom ? decodeWithBom(bytes, bom) : null;
-
-  if (bomDecoded !== null) {
-    text = bomDecoded.text;
-    encoding = bomDecoded.encoding;
-  } else {
-    const strictUtf8 = tryFatalDecode(bytes, "utf-8");
-    if (strictUtf8 !== null) {
-      text = strictUtf8;
-      encoding = "utf-8";
-    } else {
-      text = decodeWindows1252(bytes);
-      encoding = "windows-1252";
-      flags.push("legacy_encoding_fallback");
-    }
-  }
-
-  const quality = analyzeTextQuality(text);
-  if (quality.hasNullBytes) {
-    flags.push("null_bytes_in_text");
-  }
-  if (quality.controlCharRatio > CONTROL_CHAR_RATIO_THRESHOLD) {
-    flags.push("binary_as_text");
-  }
+  const quality = analyzeTextQuality(resolved.text);
+  if (quality.hasNullBytes) flags.push("null_bytes_in_text");
+  if (quality.controlCharRatio > CONTROL_CHAR_RATIO_THRESHOLD) flags.push("binary_as_text");
 
   return {
-    text,
-    encoding,
+    text: resolved.text,
+    encoding: resolved.encoding,
     reviewFlags: flags,
     controlCharRatio: quality.controlCharRatio,
     hasNullBytes: quality.hasNullBytes,

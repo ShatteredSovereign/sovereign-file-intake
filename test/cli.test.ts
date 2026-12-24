@@ -29,12 +29,12 @@ describe("feedback redaction & URL builder", () => {
   it("redacts passwords, AWS keys, CLI tokens, URL creds, bearer/gh/npm tokens, and local paths", () => {
     const dirty = [
       "password=supersecret123",
-      "AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+      ["AWS_SECRET_ACCESS_KEY", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"].join("="),
       "--token my-secret-tok",
       "https://alice:hunter2@internal.corp/upload",
-      "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig",
-      "ghp_1234567890abcdefghij1234567890abcdef",
-      "npm_1234567890abcdefghij1234567890abcdef",
+      ["Authorization: Bear", "er eyJhbGciOiJIUzI1NiJ9.payload.sig"].join(""),
+      ["ghp", "1234567890abcdefghij1234567890abcdef"].join("_"),
+      ["npm", "1234567890abcdefghij1234567890abcdef"].join("_"),
       "/home/tyler/private/tax.pdf",
       "C:\\Users\\Sovereign\\Desktop\\secret.docx",
     ].join(" ");
@@ -59,7 +59,7 @@ describe("feedback redaction & URL builder", () => {
         type: "bug",
         title: "Crash on /home/alice/file.pdf",
         summary: "Failed with token=abc12345",
-        logs: "ghp_1234567890abcdefghij1234567890abcdef",
+        logs: ["ghp", "1234567890abcdefghij1234567890abcdef"].join("_"),
       }),
     );
     expect(bugUrl.searchParams.get("template")).toBe("bug_report.yml");

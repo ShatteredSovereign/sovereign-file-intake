@@ -3,7 +3,7 @@ import { getDiagnosticCrossHint } from "./crossHints.js";
 import { buildFeedbackUrl, PACKAGE_VERSION, REPO_URL } from "./feedback.js";
 import { formatDecisionsJson, formatDecisionsText, formatUpdateResult } from "./format.js";
 import { DEFAULT_MAX_BYTES, inspectFiles } from "./router.js";
-import type { FeedbackOptions, InspectOptions } from "./types.js";
+import type { FeedbackOptions, InspectOptions, IntakeDecision } from "./types.js";
 
 export interface CliIo {
   readonly stdout: (text: string) => void;
@@ -53,47 +53,79 @@ export function renderHelp(interactive: boolean): string {
 }
 
 interface ParsedInspectArgs {
-  readonly paths: string[];
-  readonly json: boolean;
-  readonly decode: boolean;
-  readonly failOnMismatch: boolean;
-  readonly maxBytes: number;
-  readonly error?: string;
+  paths: string[];
+  json: boolean;
+  decode: boolean;
+  failOnMismatch: boolean;
+  maxBytes: number;
+  error?: string;
+}
+
+const INSPECT_BOOL_FLAGS: Readonly<Record<string, "json" | "decode" | "failOnMismatch">> = {
+  "--json": "json",
+  "--decode": "decode",
+  "--fail-on-mismatch": "failOnMismatch",
+};
+
+function applyInspectToken(
+  args: readonly string[],
+  index: number,
+  state: ParsedInspectArgs,
+): { nextIndex: number; error?: string } {
+  const arg = args[index] ?? "";
+  const boolKey = INSPECT_BOOL_FLAGS[arg];
+  if (boolKey !== undefined) {
+    state[boolKey] = true;
+    return { nextIndex: index };
+  }
+  if (arg === "--max-bytes") {
+    const next = args[index + 1];
+    if (next === undefined || !/^\d+$/.test(next)) {
+      return { nextIndex: index, error: "--max-bytes requires a non-negative integer." };
+    }
+    state.maxBytes = Number.parseInt(next, 10);
+    return { nextIndex: index + 1 };
+  }
+  if (arg.startsWith("-")) {
+    return { nextIndex: index, error: `Unknown option: ${arg}` };
+  }
+  state.paths.push(arg);
+  return { nextIndex: index };
 }
 
 function parseInspectArgs(args: readonly string[]): ParsedInspectArgs {
-  const paths: string[] = [];
-  let json = false;
-  let decode = false;
-  let failOnMismatch = false;
-  let maxBytes = DEFAULT_MAX_BYTES;
-
+  const state: ParsedInspectArgs = {
+    paths: [],
+    json: false,
+    decode: false,
+    failOnMismatch: false,
+    maxBytes: DEFAULT_MAX_BYTES,
+  };
   for (let i = 0; i < args.length; i++) {
-    const arg = args[i] ?? "";
-    if (arg === "--json") {
-      json = true;
-    } else if (arg === "--decode") {
-      decode = true;
-    } else if (arg === "--fail-on-mismatch") {
-      failOnMismatch = true;
-    } else if (arg === "--max-bytes") {
-      const next = args[i + 1];
-      if (next === undefined || !/^\d+$/.test(next)) {
-        return { paths, json, decode, failOnMismatch, maxBytes, error: "--max-bytes requires a non-negative integer." };
-      }
-      maxBytes = Number.parseInt(next, 10);
-      i++;
-    } else if (arg.startsWith("-")) {
-      return { paths, json, decode, failOnMismatch, maxBytes, error: `Unknown option: ${arg}` };
-    } else {
-      paths.push(arg);
-    }
+    const step = applyInspectToken(args, i, state);
+    if (step.error !== undefined) return { ...state, error: step.error };
+    i = step.nextIndex;
   }
+  if (state.paths.length === 0) {
+    return { ...state, error: "inspect requires at least one file path." };
+  }
+  return state;
+}
 
-  if (paths.length === 0) {
-    return { paths, json, decode, failOnMismatch, maxBytes, error: "inspect requires at least one file path." };
+function emitDiagnosticHints(decisions: readonly IntakeDecision[], io: CliIo): void {
+  for (const decision of decisions) {
+    const hint = getDiagnosticCrossHint(decision);
+    if (hint !== null) io.stderr(hint);
   }
-  return { paths, json, decode, failOnMismatch, maxBytes };
+}
+
+function isFailureDecision(decision: IntakeDecision): boolean {
+  return (
+    decision.mismatch ||
+    decision.route === "reject" ||
+    decision.reviewFlags.includes("polyglot_suspected") ||
+    decision.reviewFlags.includes("size_cap_exceeded")
+  );
 }
 
 async function runInspect(args: readonly string[], io: CliIo): Promise<number> {
@@ -103,30 +135,15 @@ async function runInspect(args: readonly string[], io: CliIo): Promise<number> {
     return 1;
   }
 
-  const options: InspectOptions = {
-    maxBytes: parsed.maxBytes,
-    decode: parsed.decode,
-  };
+  const options: InspectOptions = { maxBytes: parsed.maxBytes, decode: parsed.decode };
   const decisions = await inspectFiles(parsed.paths, options);
-
   io.stdout(parsed.json ? formatDecisionsJson(decisions) : formatDecisionsText(decisions));
 
-  let hasFailure = false;
-  for (const decision of decisions) {
-    const hint = getDiagnosticCrossHint(decision);
-    if (hint !== null && !parsed.json) {
-      io.stderr(hint);
-    }
-    if (
-      decision.mismatch ||
-      decision.route === "reject" ||
-      decision.reviewFlags.includes("polyglot_suspected") ||
-      decision.reviewFlags.includes("size_cap_exceeded")
-    ) {
-      hasFailure = true;
-    }
+  if (!parsed.json) {
+    emitDiagnosticHints(decisions, io);
   }
 
+  const hasFailure = decisions.some(isFailureDecision);
   return parsed.failOnMismatch && hasFailure ? 2 : 0;
 }
 
@@ -150,9 +167,7 @@ function parseFeedbackArgs(args: readonly string[]): { options?: FeedbackOptions
       type = "feature";
     } else if (valueFlags.has(arg)) {
       const value = args[i + 1];
-      if (value === undefined) {
-        return { error: `${arg} requires a value.` };
-      }
+      if (value === undefined) return { error: `${arg} requires a value.` };
       fields[arg.slice(2)] = value;
       i++;
     } else if (arg.startsWith("-")) {
@@ -184,25 +199,26 @@ function runFeedback(args: readonly string[], io: CliIo): number {
   return 0;
 }
 
+const HELP_COMMANDS = new Set(["-h", "--help", "help"]);
+const VERSION_COMMANDS = new Set(["-v", "--version"]);
+const COMMAND_HANDLERS: Readonly<Record<string, (args: readonly string[], io: CliIo) => Promise<number> | number>> = {
+  inspect: runInspect,
+  "check-update": runCheckUpdate,
+  feedback: runFeedback,
+};
+
 export async function runCli(argv: readonly string[], io: CliIo = defaultIo()): Promise<number> {
   const [command, ...rest] = argv;
-  if (command === undefined || command === "-h" || command === "--help" || command === "help") {
+  if (command === undefined || HELP_COMMANDS.has(command)) {
     io.stdout(renderHelp(io.isTTY && !io.isCI));
     return 0;
   }
-  if (command === "-v" || command === "--version") {
+  if (VERSION_COMMANDS.has(command)) {
     io.stdout(PACKAGE_VERSION);
     return 0;
   }
-  if (command === "inspect") {
-    return runInspect(rest, io);
-  }
-  if (command === "check-update") {
-    return runCheckUpdate(rest, io);
-  }
-  if (command === "feedback") {
-    return runFeedback(rest, io);
-  }
+  const handler = COMMAND_HANDLERS[command];
+  if (handler !== undefined) return handler(rest, io);
 
   io.stderr(`Error: Unknown command "${command}". Run with --help for usage.`);
   return 1;
