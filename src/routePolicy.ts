@@ -1,3 +1,8 @@
+/**
+ * Routing policy mapping detected file types and review flags to intake actions.
+ *
+ * @packageDocumentation
+ */
 import * as path from "node:path";
 import type {
   DetectedType,
@@ -101,12 +106,14 @@ const EXPECTED_TYPES_BY_EXTENSION: Readonly<Record<string, readonly DetectedType
   ".txt": ["text", "markdown", "csv", "tsv", "json", "xml", "html"],
 };
 
+/** Decoded UTF-8/UTF-16 text sample and binary-heuristic metrics for a file. */
 export interface DecodedPayload {
   readonly text?: string;
   readonly encoding?: TextEncoding;
   readonly extraFlags: readonly ReviewFlag[];
 }
 
+/** Normalize a filename extension to lowercase with a leading dot, or empty string. */
 export function normalizeExtension(fileName: string): string {
   return path.extname(fileName).toLowerCase();
 }
@@ -158,6 +165,7 @@ function collectDecisionFlags(params: {
   return flags;
 }
 
+/** Combine sniffed container metadata, extension checks, and policy rules into an {@link IntakeDecision}. */
 export function buildDecision(params: {
   readonly filePath: string;
   readonly name: string;

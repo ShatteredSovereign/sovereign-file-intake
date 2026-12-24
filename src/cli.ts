@@ -1,3 +1,8 @@
+/**
+ * Programmatic CLI command dispatcher for sovereign-file-intake.
+ *
+ * @packageDocumentation
+ */
 import { checkUpdate } from "./checkUpdate.js";
 import { getDiagnosticCrossHint } from "./crossHints.js";
 import { buildFeedbackUrl, PACKAGE_VERSION, REPO_URL } from "./feedback.js";
@@ -5,6 +10,7 @@ import { formatDecisionsJson, formatDecisionsText, formatUpdateResult } from "./
 import { DEFAULT_MAX_BYTES, inspectFiles } from "./router.js";
 import type { FeedbackOptions, InspectOptions, IntakeDecision } from "./types.js";
 
+/** Injectable standard streams and terminal flags for CLI execution. */
 export interface CliIo {
   readonly stdout: (text: string) => void;
   readonly stderr: (text: string) => void;
@@ -25,6 +31,7 @@ function defaultIo(): CliIo {
   };
 }
 
+/** Render usage text, appending interactive star/feedback links only on a TTY outside CI. */
 export function renderHelp(interactive: boolean): string {
   const lines = [
     `sovereign-file-intake v${PACKAGE_VERSION}`,
@@ -207,6 +214,7 @@ const COMMAND_HANDLERS: Readonly<Record<string, (args: readonly string[], io: Cl
   feedback: runFeedback,
 };
 
+/** Parse CLI arguments and execute the requested intake subcommand. */
 export async function runCli(argv: readonly string[], io: CliIo = defaultIo()): Promise<number> {
   const [command, ...rest] = argv;
   if (command === undefined || HELP_COMMANDS.has(command)) {

@@ -1,3 +1,8 @@
+/**
+ * File and buffer intake orchestration for single files and bounded directory walks.
+ *
+ * @packageDocumentation
+ */
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { decodeText } from "./decode.js";

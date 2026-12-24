@@ -1,3 +1,8 @@
+/**
+ * Public TypeScript types and result schemas for sovereign-file-intake.
+ *
+ * @packageDocumentation
+ */
 export type IntakeRoute =
   | "pdf"
   | "ooxml"
@@ -74,6 +79,7 @@ export type TextEncoding =
   | "utf-32be"
   | "windows-1252";
 
+/** Output of bounded text decoding, including BOM and control-character statistics. */
 export interface DecodeResult {
   readonly text: string;
   readonly encoding: TextEncoding;
@@ -82,6 +88,7 @@ export interface DecodeResult {
   readonly hasNullBytes: boolean;
 }
 
+/** Byte prefix and optional container slices supplied to {@link sniffBuffer}. */
 export interface SniffInput {
   readonly head: Uint8Array;
   readonly tail?: Uint8Array;
@@ -89,6 +96,7 @@ export interface SniffInput {
   readonly ole2DirSlice?: Uint8Array;
 }
 
+/** Detected file type, MIME type, and container/polyglot review flags. */
 export interface SniffResult {
   readonly detectedType: DetectedType;
   readonly mimeType: string;
@@ -97,6 +105,7 @@ export interface SniffResult {
   readonly polyglotTypes?: readonly DetectedType[];
 }
 
+/** Deterministic routing decision and safety verdict for one inspected file. */
 export interface IntakeDecision {
   readonly path: string;
   readonly name: string;
@@ -112,12 +121,14 @@ export interface IntakeDecision {
   readonly text?: string;
 }
 
+/** Optional byte-budget and traversal limits for intake inspection. */
 export interface InspectOptions {
   readonly maxBytes?: number;
   readonly decode?: boolean;
   readonly maxDecodeBytes?: number;
 }
 
+/** Structured result returned by {@link checkForUpdate}. */
 export interface CheckUpdateResult {
   readonly packageName: string;
   readonly currentVersion: string;
@@ -127,6 +138,7 @@ export interface CheckUpdateResult {
   readonly message: string;
 }
 
+/** Fields used to construct a pre-filled GitHub feedback URL. */
 export interface FeedbackOptions {
   readonly type: "bug" | "feature";
   readonly title?: string;

@@ -1,3 +1,8 @@
+/**
+ * Magic-byte, container, and text-format file sniffing.
+ *
+ * @packageDocumentation
+ */
 import { decodeText } from "./decode.js";
 import {
   classifyOle2,
@@ -62,19 +67,31 @@ const MACHO_MAGICS: readonly (readonly number[])[] = [
   [0xcf, 0xfa, 0xed, 0xfe],
 ];
 
+const PE_HEADER_MIN_BYTES = 64;
+const MACHO_MAX_FAT_ARCHES = 20;
+const PNG_HEADER_MIN_BYTES = 24;
+const BMP_HEADER_MIN_BYTES = 26;
+const SEVEN_Z_HEADER_MIN_BYTES = 32;
+const TAR_MAGIC_OFFSET = 257;
+const TAR_MAGIC_END = 263;
+const TAR_HEADER_BYTES = 512;
+const OLE2_HEADER_BYTES = 512;
+const BINARY_CONTROL_RATIO = 0.05;
+
+/** Return the canonical MIME type string for a detected {@link FileType}. */
 export function getMimeType(type: DetectedType): string {
   return MIME_BY_TYPE[type];
 }
 
 function isPeExecutable(head: Uint8Array): boolean {
   if (!startsWithBytes(head, [0x4d, 0x5a])) return false;
-  if (head.length >= 64) {
+  if (head.length >= PE_HEADER_MIN_BYTES) {
     const peOffset = readUInt32LE(head, 60);
-    if (peOffset >= 64 && peOffset + 4 <= head.length && startsWithBytes(head, [0x50, 0x45, 0x00, 0x00], peOffset)) {
+    if (peOffset >= PE_HEADER_MIN_BYTES && peOffset + 4 <= head.length && startsWithBytes(head, [0x50, 0x45, 0x00, 0x00], peOffset)) {
       return true;
     }
   }
-  return hasBinaryBytesInPrefix(head, 64);
+  return hasBinaryBytesInPrefix(head, PE_HEADER_MIN_BYTES);
 }
 
 function detectExecutable(head: Uint8Array): DetectedType | null {
@@ -82,14 +99,14 @@ function detectExecutable(head: Uint8Array): DetectedType | null {
   if (MACHO_MAGICS.some((m) => startsWithBytes(head, m))) return "macho";
   if (startsWithBytes(head, [0xca, 0xfe, 0xba, 0xbe]) && head.length >= 8) {
     const nfatArch = readUInt32BE(head, 4);
-    if (nfatArch >= 1 && nfatArch <= 20) return "macho";
+    if (nfatArch >= 1 && nfatArch <= MACHO_MAX_FAT_ARCHES) return "macho";
   }
   return isPeExecutable(head) ? "pe" : null;
 }
 
 function detectImageOrArchive(head: Uint8Array, totalSize: number): { type: DetectedType; truncated: boolean } | null {
   if (startsWithBytes(head, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) {
-    return { type: "png", truncated: totalSize < 24 };
+    return { type: "png", truncated: totalSize < PNG_HEADER_MIN_BYTES };
   }
   if (startsWithBytes(head, [0xff, 0xd8, 0xff])) return { type: "jpeg", truncated: totalSize < 4 };
   if (startsWithBytes(head, [0x47, 0x49, 0x46, 0x38, 0x37, 0x61]) || startsWithBytes(head, [0x47, 0x49, 0x46, 0x38, 0x39, 0x61])) {
@@ -99,7 +116,7 @@ function detectImageOrArchive(head: Uint8Array, totalSize: number): { type: Dete
     return { type: "webp", truncated: totalSize < 12 };
   }
   if (startsWithBytes(head, [0x42, 0x4d]) && head.length >= 14 && readUInt32LE(head, 6) === 0 && hasBinaryBytesInPrefix(head, 14)) {
-    return { type: "bmp", truncated: totalSize < 26 };
+    return { type: "bmp", truncated: totalSize < BMP_HEADER_MIN_BYTES };
   }
   if (startsWithBytes(head, [0x49, 0x49, 0x2a, 0x00]) || startsWithBytes(head, [0x4d, 0x4d, 0x00, 0x2a])) {
     return { type: "tiff", truncated: totalSize < 8 };
@@ -109,14 +126,14 @@ function detectImageOrArchive(head: Uint8Array, totalSize: number): { type: Dete
 
 function detectArchiveOrDb(head: Uint8Array, totalSize: number): { type: DetectedType; truncated: boolean } | null {
   if (startsWithBytes(head, [0x1f, 0x8b])) return { type: "gzip", truncated: totalSize < 10 };
-  if (startsWithBytes(head, [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c])) return { type: "7z", truncated: totalSize < 32 };
+  if (startsWithBytes(head, [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c])) return { type: "7z", truncated: totalSize < SEVEN_Z_HEADER_MIN_BYTES };
   if (startsWithBytes(head, [0x52, 0x61, 0x72, 0x21, 0x1a, 0x07])) return { type: "rar", truncated: totalSize < 14 };
   if (startsWithBytes(head, [0x42, 0x5a, 0x68]) && head.length >= 4 && (head[3] ?? 0) >= 0x31 && (head[3] ?? 0) <= 0x39) {
     return { type: "bzip2", truncated: totalSize < 10 };
   }
   if (startsWithBytes(head, [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00])) return { type: "xz", truncated: totalSize < 12 };
-  if (head.length >= 263 && startsWithBytes(head, [0x75, 0x73, 0x74, 0x61, 0x72], 257)) {
-    return { type: "tar", truncated: totalSize < 512 };
+  if (head.length >= TAR_MAGIC_END && startsWithBytes(head, [0x75, 0x73, 0x74, 0x61, 0x72], TAR_MAGIC_OFFSET)) {
+    return { type: "tar", truncated: totalSize < TAR_HEADER_BYTES };
   }
   if (startsWithBytes(head, [0x53, 0x51, 0x4c, 0x69, 0x74, 0x65, 0x20, 0x66, 0x6f, 0x72, 0x6d, 0x61, 0x74, 0x20, 0x33, 0x00])) {
     return { type: "sqlite", truncated: totalSize < 100 };
@@ -168,7 +185,7 @@ function sniffDocumentContainer(input: SniffInput, totalSize: number): SniffResu
   }
   if (startsWithBytes(head, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])) {
     const oleType = classifyOle2(head, ole2DirSlice);
-    return { detectedType: oleType, mimeType: getMimeType(oleType), reviewFlags: totalSize < 512 ? ["truncated_header"] : [] };
+    return { detectedType: oleType, mimeType: getMimeType(oleType), reviewFlags: totalSize < OLE2_HEADER_BYTES ? ["truncated_header"] : [] };
   }
   return null;
 }
@@ -197,9 +214,10 @@ function sniffBinaryContainer(input: SniffInput, totalSize: number): SniffResult
  */
 function isUnstructuredBinary(decoded: ReturnType<typeof decodeText>): boolean {
   const isUnicodeBom = decoded.encoding !== "utf-8" && decoded.encoding !== "windows-1252";
-  return !isUnicodeBom && (decoded.hasNullBytes || decoded.controlCharRatio > 0.05);
+  return !isUnicodeBom && (decoded.hasNullBytes || decoded.controlCharRatio > BINARY_CONTROL_RATIO);
 }
 
+/** Detect file type, MIME type, and container anomalies from a raw byte buffer. */
 export function sniffBuffer(input: SniffInput): SniffResult {
   const totalSize = input.totalSize ?? input.head.length;
   if (totalSize === 0 || input.head.length === 0) {
