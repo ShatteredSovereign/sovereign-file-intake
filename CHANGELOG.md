@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.1.1] - 2026-12-24
+
+### Changed
+- Normalized the `bin` path in `package.json` to `dist/bin.js` so `npm publish` no longer warns that the bin script name was auto-corrected.
+- Published through npm Trusted Publishing (GitHub Actions OIDC) with provenance.
+- README now shows the npm version badge and npm/npx install commands.
+
 ## [0.1.0] - 2026-12-24
 
 ### Added

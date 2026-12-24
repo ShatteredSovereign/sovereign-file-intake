@@ -1,6 +1,7 @@
 # sovereign-file-intake
 
 [![CI](https://github.com/ShatteredSovereign/sovereign-file-intake/actions/workflows/ci.yml/badge.svg)](https://github.com/ShatteredSovereign/sovereign-file-intake/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/sovereign-file-intake)](https://www.npmjs.com/package/sovereign-file-intake)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node.js >= 22.12](https://img.shields.io/badge/node-%3E%3D22.12.0-brightgreen.svg)](package.json)
 
@@ -26,7 +27,17 @@ Filename extensions lie. Clients rename PDFs to `.docx`, upload HTML 502 error p
 
 ## Install
 
-> Not published to npm yet (OIDC Trusted Publishing setup pending). Clone and build locally, or install from GitHub:
+`sovereign-file-intake` is on npm. Requires Node.js >= 22.12.0.
+
+```sh
+# Library
+npm install sovereign-file-intake
+
+# CLI, without installing
+npx sovereign-file-intake inspect invoice.pdf report.docx
+```
+
+To build from source instead:
 
 ```sh
 git clone https://github.com/ShatteredSovereign/sovereign-file-intake.git
@@ -34,6 +45,8 @@ cd sovereign-file-intake
 npm ci
 npm run build
 ```
+
+Inside a checkout, run the command line as `node dist/bin.js <command>`.
 
 ## CLI Usage
 
