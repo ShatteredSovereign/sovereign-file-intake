@@ -74,11 +74,11 @@ interface ParsedInspectArgs {
   error?: string;
 }
 
-const INSPECT_BOOL_FLAGS: Readonly<Record<string, "json" | "decode" | "failOnMismatch">> = {
-  "--json": "json",
-  "--decode": "decode",
-  "--fail-on-mismatch": "failOnMismatch",
-};
+const INSPECT_BOOL_FLAGS: ReadonlyMap<string, "json" | "decode" | "failOnMismatch"> = new Map([
+  ["--json", "json"],
+  ["--decode", "decode"],
+  ["--fail-on-mismatch", "failOnMismatch"],
+]);
 
 function applyInspectToken(
   args: readonly string[],
@@ -86,7 +86,7 @@ function applyInspectToken(
   state: ParsedInspectArgs,
 ): { nextIndex: number; error?: string } {
   const arg = args[index] ?? "";
-  const boolKey = INSPECT_BOOL_FLAGS[arg];
+  const boolKey = INSPECT_BOOL_FLAGS.get(arg);
   if (boolKey !== undefined) {
     state[boolKey] = true;
     return { nextIndex: index };
@@ -132,12 +132,13 @@ function emitDiagnosticHints(decisions: readonly IntakeDecision[], io: CliIo): v
   }
 }
 
+const FAILURE_FLAGS = new Set<IntakeDecision["reviewFlags"][number]>(["polyglot_suspected", "size_cap_exceeded", "suspicious_filename"]);
+
 function isFailureDecision(decision: IntakeDecision): boolean {
   return (
     decision.mismatch ||
     decision.route === "reject" ||
-    decision.reviewFlags.includes("polyglot_suspected") ||
-    decision.reviewFlags.includes("size_cap_exceeded")
+    decision.reviewFlags.some((flag) => FAILURE_FLAGS.has(flag))
   );
 }
 

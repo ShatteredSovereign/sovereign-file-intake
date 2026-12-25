@@ -62,7 +62,8 @@ export type ReviewFlag =
   | "null_bytes_in_text"
   | "binary_as_text"
   | "non_regular_file"
-  | "unreadable_file";
+  | "unreadable_file"
+  | "suspicious_filename";
 
 export type RecommendedTool =
   | "sovereign-pdf-extract"

@@ -147,3 +147,17 @@ describe("router (inspectBuffer & inspectFile)", () => {
     expect(res.detectedType).toBe("text");
   });
 });
+
+describe("failure-mode hardening regressions", () => {
+  it("flags Unicode bidi-override (RLO) filename spoofing with suspicious_filename", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "intake-bidi-"));
+    try {
+      const spoofed = path.join(dir, "invoice_\u202egpj.txt");
+      await fs.writeFile(spoofed, "plain text content", "utf8");
+      const decision = await inspectFile(spoofed);
+      expect(decision.reviewFlags).toContain("suspicious_filename");
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+});
