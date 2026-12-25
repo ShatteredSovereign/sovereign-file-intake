@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+import { constants as fsConstants } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { decodeText } from "./decode.js";
@@ -184,20 +185,17 @@ export async function inspectFile(
   } catch {
     return rejectNonRegular(filePath, 0, "unreadable_file");
   }
-
-  if (!stat.isFile() || stat.isSymbolicLink()) {
-    return rejectNonRegular(filePath, stat.size, "non_regular_file");
-  }
-
+  if (!stat.isFile() || stat.isSymbolicLink()) return rejectNonRegular(filePath, stat.size, "non_regular_file");
   let handle: fs.FileHandle;
   try {
-    handle = await fs.open(filePath, "r");
+    handle = await fs.open(filePath, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0));
   } catch {
     return rejectNonRegular(filePath, stat.size, "unreadable_file");
   }
-
   try {
-    return await inspectOpenFile(handle, filePath, stat.size, options);
+    const fdStat = await handle.stat();
+    if (!fdStat.isFile()) return rejectNonRegular(filePath, fdStat.size, "non_regular_file");
+    return await inspectOpenFile(handle, filePath, fdStat.size, options);
   } finally {
     await handle.close();
   }

@@ -200,3 +200,20 @@ describe("runCli & child-process verification", () => {
     expect(updJson.currentVersion).toBe("0.2.0");
   });
 });
+
+describe("CLI prototype-name filename hardening", () => {
+  it("treats a file named 'constructor' as a path instead of an Object.prototype boolean flag", async () => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await runCli(["inspect", "constructor", "--json"], {
+      stdout: (s) => out.push(s),
+      stderr: (s) => err.push(s),
+      isTTY: false,
+      isCI: true,
+    });
+    expect(code).toBe(0);
+    const parsed = JSON.parse(out.join("\n")) as { path: string; reviewFlags: string[] };
+    expect(parsed.path).toBe("constructor");
+    expect(parsed.reviewFlags).toContain("unreadable_file");
+  });
+});

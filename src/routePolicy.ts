@@ -66,45 +66,45 @@ const ROUTE_BY_TYPE: Readonly<Record<DetectedType, IntakeRoute>> = {
   unknown: "unknown",
 };
 
-const EXPECTED_TYPES_BY_EXTENSION: Readonly<Record<string, readonly DetectedType[]>> = {
-  ".pdf": ["pdf"],
-  ".docx": ["docx"],
-  ".xlsx": ["xlsx"],
-  ".pptx": ["pptx"],
-  ".zip": ["zip", "docx", "xlsx", "pptx", "epub", "jar"],
-  ".epub": ["epub"],
-  ".jar": ["jar"],
-  ".doc": ["doc", "ole2"],
-  ".xls": ["xls", "ole2"],
-  ".ppt": ["ppt", "ole2"],
-  ".png": ["png"],
-  ".jpg": ["jpeg"],
-  ".jpeg": ["jpeg"],
-  ".gif": ["gif"],
-  ".webp": ["webp"],
-  ".bmp": ["bmp"],
-  ".tif": ["tiff"],
-  ".tiff": ["tiff"],
-  ".gz": ["gzip"],
-  ".tgz": ["gzip"],
-  ".tar": ["tar"],
-  ".7z": ["7z"],
-  ".rar": ["rar"],
-  ".bz2": ["bzip2"],
-  ".xz": ["xz"],
-  ".sqlite": ["sqlite"],
-  ".sqlite3": ["sqlite"],
-  ".db": ["sqlite"],
-  ".json": ["json"],
-  ".xml": ["xml"],
-  ".html": ["html", "xml"],
-  ".htm": ["html", "xml"],
-  ".csv": ["csv", "text"],
-  ".tsv": ["tsv", "text"],
-  ".md": ["markdown", "text"],
-  ".markdown": ["markdown", "text"],
-  ".txt": ["text", "markdown", "csv", "tsv", "json", "xml", "html"],
-};
+const EXPECTED_TYPES_BY_EXTENSION: ReadonlyMap<string, readonly DetectedType[]> = new Map<string, readonly DetectedType[]>([
+  [".pdf", ["pdf"]],
+  [".docx", ["docx"]],
+  [".xlsx", ["xlsx"]],
+  [".pptx", ["pptx"]],
+  [".zip", ["zip", "docx", "xlsx", "pptx", "epub", "jar"]],
+  [".epub", ["epub"]],
+  [".jar", ["jar"]],
+  [".doc", ["doc", "ole2"]],
+  [".xls", ["xls", "ole2"]],
+  [".ppt", ["ppt", "ole2"]],
+  [".png", ["png"]],
+  [".jpg", ["jpeg"]],
+  [".jpeg", ["jpeg"]],
+  [".gif", ["gif"]],
+  [".webp", ["webp"]],
+  [".bmp", ["bmp"]],
+  [".tif", ["tiff"]],
+  [".tiff", ["tiff"]],
+  [".gz", ["gzip"]],
+  [".tgz", ["gzip"]],
+  [".tar", ["tar"]],
+  [".7z", ["7z"]],
+  [".rar", ["rar"]],
+  [".bz2", ["bzip2"]],
+  [".xz", ["xz"]],
+  [".sqlite", ["sqlite"]],
+  [".sqlite3", ["sqlite"]],
+  [".db", ["sqlite"]],
+  [".json", ["json"]],
+  [".xml", ["xml"]],
+  [".html", ["html", "xml"]],
+  [".htm", ["html", "xml"]],
+  [".csv", ["csv", "text"]],
+  [".tsv", ["tsv", "text"]],
+  [".md", ["markdown", "text"]],
+  [".markdown", ["markdown", "text"]],
+  [".txt", ["text", "markdown", "csv", "tsv", "json", "xml", "html"]],
+]);
 
 /** Decoded UTF-8/UTF-16 text sample and binary-heuristic metrics for a file. */
 export interface DecodedPayload {
@@ -129,23 +129,31 @@ function isExtensionMismatch(declaredExt: string, detectedType: DetectedType): b
   if (declaredExt === "" || detectedType === "empty") return false;
   if (EXECUTABLE_TYPES.has(detectedType)) return !EXECUTABLE_EXTENSIONS.has(declaredExt);
   if (detectedType === "unknown") {
-    return TEXT_EXTENSIONS.has(declaredExt) || declaredExt in EXPECTED_TYPES_BY_EXTENSION;
+    return TEXT_EXTENSIONS.has(declaredExt) || EXPECTED_TYPES_BY_EXTENSION.has(declaredExt);
   }
-  const expected = EXPECTED_TYPES_BY_EXTENSION[declaredExt];
+  const expected = EXPECTED_TYPES_BY_EXTENSION.get(declaredExt);
   if (expected !== undefined) return !expected.includes(detectedType);
   if (TEXT_EXTENSIONS.has(declaredExt)) return !TEXT_DETECTED_TYPES.has(detectedType);
   return false;
 }
 
+// eslint-disable-next-line no-control-regex -- detecting NUL/control and bidi-override filename spoofing
+const SUSPICIOUS_NAME_RE = /[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/;
+
 function addUniqueFlag(flags: ReviewFlag[], flag: ReviewFlag): void {
-  if (!flags.includes(flag)) {
-    flags.push(flag);
-  }
+  if (!flags.includes(flag)) flags.push(flag);
+}
+
+function addTypeRiskFlags(flags: ReviewFlag[], declaredExt: string, detectedType: DetectedType, name: string): void {
+  if (EXECUTABLE_TYPES.has(detectedType) && !EXECUTABLE_EXTENSIONS.has(declaredExt)) addUniqueFlag(flags, "executable_disguised");
+  if (TEXT_EXTENSIONS.has(declaredExt) && detectedType === "unknown") addUniqueFlag(flags, "binary_as_text");
+  if (SUSPICIOUS_NAME_RE.test(name)) addUniqueFlag(flags, "suspicious_filename");
 }
 
 function collectDecisionFlags(params: {
   readonly baseFlags: readonly ReviewFlag[];
   readonly extraFlags: readonly ReviewFlag[];
+  readonly name: string;
   readonly sizeBytes: number;
   readonly maxBytes: number;
   readonly declaredExtension: string;
@@ -156,12 +164,7 @@ function collectDecisionFlags(params: {
   for (const f of params.extraFlags) addUniqueFlag(flags, f);
   if (params.sizeBytes > params.maxBytes) addUniqueFlag(flags, "size_cap_exceeded");
   if (params.mismatch) addUniqueFlag(flags, "extension_mismatch");
-  if (EXECUTABLE_TYPES.has(params.detectedType) && !EXECUTABLE_EXTENSIONS.has(params.declaredExtension)) {
-    addUniqueFlag(flags, "executable_disguised");
-  }
-  if (TEXT_EXTENSIONS.has(params.declaredExtension) && params.detectedType === "unknown") {
-    addUniqueFlag(flags, "binary_as_text");
-  }
+  addTypeRiskFlags(flags, params.declaredExtension, params.detectedType, params.name);
   return flags;
 }
 
@@ -179,17 +182,15 @@ export function buildDecision(params: {
   const flags = collectDecisionFlags({
     baseFlags: params.sniff.reviewFlags,
     extraFlags: params.decoded.extraFlags,
+    name: params.name,
     sizeBytes: params.sizeBytes,
     maxBytes: params.maxBytes,
     declaredExtension,
     detectedType: params.sniff.detectedType,
     mismatch,
   });
-
   const route = ROUTE_BY_TYPE[params.sniff.detectedType];
-  const recommendedTool = recommendedToolForRoute(route);
   const encoding = params.decoded.encoding ?? params.sniff.encoding;
-
   return {
     path: params.filePath,
     name: params.name,
@@ -198,7 +199,7 @@ export function buildDecision(params: {
     detectedType: params.sniff.detectedType,
     mimeType: params.sniff.mimeType,
     route,
-    recommendedTool,
+    recommendedTool: recommendedToolForRoute(route),
     mismatch,
     reviewFlags: flags,
     ...(encoding !== undefined ? { encoding } : {}),
