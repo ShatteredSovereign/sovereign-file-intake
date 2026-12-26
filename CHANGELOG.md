@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 - Replaced an em dash in the README.
+- Added a Part of Infinite Systems section to the README.
+
+### Added
+- Deterministic CPA engagement document classifier (`classify`) covering W-2, 1099 variants, Schedule K-1, 1098, bank statements, payroll registers, trial balances, fixed-asset schedules, and prior-year 1040/1120-S/1065 returns, with fail-closed `Unknown` / `Unclassified` fallbacks, tax-year detection, bounded confidence, and explainable `matchedSignals`.
+- Built-in and prior-year missing-document checklists (`gaps`) with Markdown, JSON, and CSV client requests, including CSV formula-injection neutralization (`FM-016`).
+- Deterministic routing manifests (`route`) with structured argv arrays for `sovereign-pdf-extract`, `sovereign-pdf-to-xlsx`, `sovereign-ooxml-text-extract`, and `sovereign-legacy-office-extract`, plus quarantine/manual-review for rejected, encrypted, or unknown files.
+- PII/TIN filename hygiene (`FM-003`) that detects SSN/EIN/ITIN patterns and redacts them to `REDACTED` in auto-names, reports, and manifests.
+- Collision-safe cross-platform auto-names that reject path traversal, illegal characters, and Windows reserved stems (`FM-008`, `FM-010`).
+
 ### Fixed
 - CLI subcommand dispatch no longer reads `Object.prototype` keys (`constructor`, `toString`, `__proto__`), so hostile command names fail closed with a clean error instead of a stack trace (`FM-026`).
 - Offset-0 magic signatures for ZIP, OLE2, images, and archives now win over the 1024-byte `%PDF-` window scan, and rival PDF markers are flagged as polyglots (`FM-027`).

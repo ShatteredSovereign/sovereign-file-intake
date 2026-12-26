@@ -6,6 +6,42 @@
 export { checkUpdate, isNewerVersion } from "./checkUpdate.js";
 export type { CheckUpdateOptions } from "./checkUpdate.js";
 export { getDiagnosticCrossHint } from "./crossHints.js";
+export {
+  buildCpaAutoName,
+  buildCpaRoutingManifest,
+  classifyCpaDocument,
+  computeCpaGapReport,
+  getEngagementChecklist,
+  intakeCpaFile,
+  intakeCpaFiles,
+  manifestFromPacket,
+  neutralizeCsvCell,
+  parseCpaChecklistJson,
+  redactTinText,
+  renderCpaGapCsv,
+  renderCpaGapJson,
+  renderCpaGapMarkdown,
+  renderCpaGapReport,
+  routeCpaFile,
+  sanitizeCpaDisplayName,
+  scanTinInFileName,
+  TIN_HYGIENE_REASON,
+} from "./cpaIndex.js";
+export type {
+  CpaClassification,
+  CpaClassifyInput,
+  CpaDocType,
+  CpaEngagementType,
+  CpaGapReport,
+  CpaMatchedSignal,
+  CpaPacketFile,
+  CpaReportFormat,
+  CpaRouteAction,
+  CpaRouteEntry,
+  CpaRouteTool,
+  CpaRoutingManifest,
+  CpaTinHygiene,
+} from "./cpaIndex.js";
 export { decodeText } from "./decode.js";
 export { buildFeedbackUrl, PACKAGE_VERSION, redactText, REPO_SLUG, REPO_URL } from "./feedback.js";
 export { formatDecisionText, formatDecisionsJson, formatDecisionsText, formatUpdateResult } from "./format.js";
