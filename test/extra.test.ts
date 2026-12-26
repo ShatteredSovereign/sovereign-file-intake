@@ -40,19 +40,19 @@ describe("extended CLI, format, checkUpdate, and edge-case coverage", () => {
     expect(await runCli(["bogus-cmd"], io)).toBe(1);
     expect(err.at(-1)).toContain("Unknown command");
 
-    expect(await runCli(["inspect"], io)).toBe(1);
+    expect(await runCli(["inspect"], io)).toBe(2);
     expect(err.at(-1)).toContain("at least one file path");
 
-    expect(await runCli(["inspect", "--max-bytes", "not-a-number", "a.txt"], io)).toBe(1);
+    expect(await runCli(["inspect", "--max-bytes", "not-a-number", "a.txt"], io)).toBe(2);
     expect(err.at(-1)).toContain("--max-bytes requires");
 
-    expect(await runCli(["inspect", "--unknown-flag", "a.txt"], io)).toBe(1);
+    expect(await runCli(["inspect", "--unknown-flag", "a.txt"], io)).toBe(2);
     expect(err.at(-1)).toContain("Unknown option");
 
-    expect(await runCli(["feedback", "--unknown-flag"], io)).toBe(1);
+    expect(await runCli(["feedback", "--unknown-flag"], io)).toBe(2);
     expect(err.at(-1)).toContain("Unknown option for feedback");
 
-    expect(await runCli(["feedback", "--title"], io)).toBe(1);
+    expect(await runCli(["feedback", "--title"], io)).toBe(2);
     expect(err.at(-1)).toContain("--title requires a value");
 
     expect(await runCli(["feedback", "--feature", "--title", "Add Zstd", "--summary", "Please add", "--logs", "none"], io)).toBe(0);

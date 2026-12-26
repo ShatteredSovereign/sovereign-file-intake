@@ -244,7 +244,7 @@ describe("CLI prototype-name filename hardening", () => {
         () => ({ code: 0, stderr: "" }),
         (err: { code?: number; stderr?: string }) => ({ code: err.code ?? 1, stderr: err.stderr ?? "" }),
       );
-      expect(result.code).toBe(1);
+      expect(result.code).toBe(2);
       expect(result.stderr).toContain("--max-bytes requires a non-negative integer.");
       expect(result.stderr).not.toMatch(/TypeError|at /);
     }

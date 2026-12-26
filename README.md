@@ -23,7 +23,7 @@ Filename extensions lie. Clients rename PDFs to `.docx`, upload HTML 502 error p
   - Images & Archives & DBs: PNG, JPEG, GIF, WebP, BMP, TIFF, ZIP, EPUB, JAR, gzip, tar, 7z, rar, bzip2, xz, SQLite.
   - Structured text: JSON, HTML, XML, CSV, TSV, Markdown, plain text.
 - **Safe text decoding**: Strict UTF-8, UTF-8/UTF-16/UTF-32 BOM handling, explicit flagged Windows-1252 fallback (`legacy_encoding_fallback`), and NUL/control-char detection (`null_bytes_in_text`, `binary_as_text`).
-- **Adversarial checks**: Extension mismatch detection, PDF+ZIP / image+ZIP / ZIP+PDF polyglot flagging, truncated header detection, size-cap enforcement, and `lstat` rejection of symlinks/directories/FIFOs.
+- **Adversarial checks**: Extension mismatch detection, PDF+ZIP / image+ZIP / ZIP+PDF polyglot flagging, truncated header detection, size-cap enforcement, hostile filename rejection, encoded path-traversal rejection, `--root` confinement, and `lstat` rejection of symlinks/directories/FIFOs. Directory intake walks never follow symlink entries.
 - **CPA engagement intake**: Deterministic, zero-LLM classification of W-2 / 1099 / K-1 / 1098 / bank / payroll / trial-balance / prior-year returns, missing-document checklists, TIN filename hygiene (`FM-003`), collision-safe auto-names, and structured routing manifests (`classify`, `gaps`, `route`).
 
 ## Install
@@ -56,7 +56,7 @@ Inside a checkout, run the command line as `node dist/bin.js <command>`.
 sovereign-file-intake inspect invoice.pdf report.docx legacy.csv
 
 # Machine-readable JSON with size cap, text decoding, and CI exit code 2 on mismatch/reject
-sovereign-file-intake inspect ./uploads/* --json --max-bytes 10485760 --decode --fail-on-mismatch
+sovereign-file-intake inspect ./uploads --json --max-bytes 10485760 --decode --fail-on-mismatch --root ./uploads
 
 # Manual-only update check (zero background network calls)
 sovereign-file-intake check-update --json

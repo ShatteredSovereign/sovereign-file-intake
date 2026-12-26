@@ -11,6 +11,9 @@ const INPUT_FLAG = "--input";
 const OOXML_TYPES: ReadonlySet<string> = new Set(["docx", "xlsx", "pptx"]);
 const LEGACY_TYPES: ReadonlySet<string> = new Set(["doc", "xls", "ppt", "ole2"]);
 const REJECT_ROUTES: ReadonlySet<string> = new Set(["reject"]);
+const QUARANTINE_FLAGS: ReadonlySet<string> = new Set([
+  "polyglot_suspected", "size_cap_exceeded", "suspicious_filename", "path_escape", "truncated_header",
+]);
 
 /** Intake facts required to choose a downstream Sovereign tool. */
 export interface CpaRouteInput {
@@ -80,7 +83,7 @@ function routeOffice(input: CpaRouteInput): CpaRouteEntry | null {
 
 /** Route one accepted or rejected file to a Sovereign tool or manual review. */
 export function routeCpaFile(input: CpaRouteInput): CpaRouteEntry {
-  if (REJECT_ROUTES.has(input.intakeRoute) || input.reviewFlags.includes("polyglot_suspected")) {
+  if (REJECT_ROUTES.has(input.intakeRoute) || input.reviewFlags.some((flag) => QUARANTINE_FLAGS.has(flag))) {
     return quarantine(input, "rejected_or_polyglot", "quarantine");
   }
   if (input.encryptedPdf) return quarantine(input, "encrypted_pdf", "quarantine");

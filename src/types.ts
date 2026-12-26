@@ -63,7 +63,8 @@ export type ReviewFlag =
   | "binary_as_text"
   | "non_regular_file"
   | "unreadable_file"
-  | "suspicious_filename";
+  | "suspicious_filename"
+  | "path_escape";
 
 export type RecommendedTool =
   | "sovereign-pdf-extract"
@@ -127,6 +128,7 @@ export interface InspectOptions {
   readonly maxBytes?: number;
   readonly decode?: boolean;
   readonly maxDecodeBytes?: number;
+  readonly intakeRoot?: string;
 }
 
 /** Structured result returned by {@link checkForUpdate}. */

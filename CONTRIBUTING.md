@@ -26,7 +26,8 @@ npm run smoke
 | `src/cpaClassify.ts`, `src/cpaDocCatalog.ts` | Deterministic CPA document-type classifier and catalog. |
 | `src/cpaChecklist.ts`, `src/cpaReports.ts` | Engagement checklists, gap detection, and Markdown/JSON/CSV missing-docs requests. |
 | `src/cpaRoute.ts`, `src/cpaPacket.ts` | Routing manifests, TIN filename hygiene, and packet orchestration. |
-| `src/cli.ts`, `src/inspectCli.ts`, `src/cpaCli.ts`, `src/bin.ts` | Argument parsing, command dispatch, and executable entry point. |
+| `src/pathGuard.ts`, `src/intakeScan.ts` | Fail-closed path confinement, hostile filename checks, and bounded directory intake walks. |
+| `src/cli.ts`, `src/cliIo.ts`, `src/inspectCli.ts`, `src/cpaCli.ts`, `src/bin.ts` | Argument parsing, command dispatch, and executable entry point. |
 
 ## Standards
 

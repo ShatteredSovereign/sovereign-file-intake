@@ -5,6 +5,7 @@
  */
 import { handleUpdateCommand } from "./updateCommand.js";
 import type { CliIo } from "./cliIo.js";
+import { emitUsageError, isMissingFlagValue, isOptionToken, rejectTrailingMetaArgs } from "./cliIo.js";
 import { runClassify, runGaps, runRoute } from "./cpaCli.js";
 import { buildFeedbackUrl, PACKAGE_VERSION, REPO_URL } from "./feedback.js";
 import { runInspect } from "./inspectCli.js";
@@ -32,10 +33,10 @@ export function renderHelp(interactive: boolean): string {
     `sovereign-file-intake v${PACKAGE_VERSION}`,
     "",
     "Usage:",
-    "  sovereign-file-intake inspect <path...> [--json] [--max-bytes <n>] [--decode] [--fail-on-mismatch]",
-    "  sovereign-file-intake classify <path...> [--json] [--decode]",
-    "  sovereign-file-intake gaps --engagement <type> <path...> [--format markdown|json|csv] [--prior <json>] [--checklist <json>]",
-    "  sovereign-file-intake route <path...> [--json]",
+    "  sovereign-file-intake inspect <path...> [--json] [--max-bytes <n>] [--decode] [--fail-on-mismatch] [--root <dir>]",
+    "  sovereign-file-intake classify <path...> [--json] [--decode] [--root <dir>]",
+    "  sovereign-file-intake gaps --engagement <type> <path...> [--format markdown|json|csv] [--prior <json>] [--checklist <json>] [--root <dir>]",
+    "  sovereign-file-intake route <path...> [--json] [--root <dir>]",
     "  sovereign-file-intake check-update [--apply] [--dry-run] [--json]",
     "  sovereign-file-intake update [--dry-run] [--json]",
     "  sovereign-file-intake feedback [--bug | --feature] [--title <text>] [--summary <text>] [--logs <text>]",
@@ -45,6 +46,7 @@ export function renderHelp(interactive: boolean): string {
     `  --max-bytes <n>     Maximum file size cap in bytes (default: ${DEFAULT_MAX_BYTES})`,
     "  --decode            Decode safe text files and include text in JSON output",
     "  --fail-on-mismatch  Exit with code 2 if any file has a mismatch, rejection, or polyglot flag",
+    "  --root <dir>        Confine intake paths to this directory root",
     "  -h, --help          Show this help message",
     "  -v, --version       Show package version",
   ];
@@ -75,11 +77,13 @@ function parseFeedbackArgs(args: readonly string[]): { options?: FeedbackOptions
       type = "feature";
     } else if (valueFlags.has(arg)) {
       const value = args[i + 1];
-      if (value === undefined) return { error: `${arg} requires a value.` };
+      if (isMissingFlagValue(value) || value === undefined) return { error: `${arg} requires a value.` };
       fields[arg.slice(2)] = value;
       i++;
-    } else if (arg.startsWith("-")) {
+    } else if (isOptionToken(arg)) {
       return { error: `Unknown option for feedback: ${arg}` };
+    } else {
+      return { error: `Unexpected argument for feedback: ${arg}` };
     }
   }
 
@@ -95,8 +99,7 @@ function parseFeedbackArgs(args: readonly string[]): { options?: FeedbackOptions
 function runFeedback(args: readonly string[], io: CliIo): number {
   const parsed = parseFeedbackArgs(args);
   if (parsed.error !== undefined || parsed.options === undefined) {
-    io.stderr(`Error: ${parsed.error ?? "Invalid feedback arguments."}`);
-    return 1;
+    return emitUsageError(io, parsed.error ?? "Invalid feedback arguments.");
   }
 
   const url = buildFeedbackUrl(parsed.options);
@@ -107,8 +110,6 @@ function runFeedback(args: readonly string[], io: CliIo): number {
   return 0;
 }
 
-const HELP_COMMANDS = new Set(["-h", "--help", "help"]);
-const VERSION_COMMANDS = new Set(["-v", "--version"]);
 type CommandHandler = (args: readonly string[], io: CliIo) => Promise<number> | number;
 const COMMAND_HANDLERS: ReadonlyMap<string, CommandHandler> = new Map<string, CommandHandler>([
   ["inspect", runInspect],
@@ -120,20 +121,40 @@ const COMMAND_HANDLERS: ReadonlyMap<string, CommandHandler> = new Map<string, Co
   ["feedback", runFeedback],
 ]);
 
+function emitHelp(io: CliIo): number {
+  io.stdout(renderHelp(io.isTTY && !io.isCI));
+  return 0;
+}
+
+const HELP_TOKENS: ReadonlySet<string> = new Set(["-h", "--help", "help"]);
+const VERSION_TOKENS: ReadonlySet<string> = new Set(["-v", "--version"]);
+
+function runMetaCommand(command: string, rest: readonly string[], io: CliIo): number | null {
+  if (HELP_TOKENS.has(command)) {
+    const trailing = rejectTrailingMetaArgs(command, rest, io);
+    if (trailing !== null) return trailing;
+    return emitHelp(io);
+  }
+  if (!VERSION_TOKENS.has(command)) return null;
+  const trailing = rejectTrailingMetaArgs(command, rest, io);
+  if (trailing !== null) return trailing;
+  io.stdout(PACKAGE_VERSION);
+  return 0;
+}
+
+function unknownCommandExit(command: string, io: CliIo): number {
+  if (isOptionToken(command)) return emitUsageError(io, `Unknown option: ${command}`);
+  io.stderr(`Error: Unknown command "${command}". Run with --help for usage.`);
+  return 1;
+}
+
 /** Parse CLI arguments and execute the requested intake subcommand. */
 export async function runCli(argv: readonly string[], io: CliIo = defaultIo()): Promise<number> {
   const [command, ...rest] = argv;
-  if (command === undefined || HELP_COMMANDS.has(command)) {
-    io.stdout(renderHelp(io.isTTY && !io.isCI));
-    return 0;
-  }
-  if (VERSION_COMMANDS.has(command)) {
-    io.stdout(PACKAGE_VERSION);
-    return 0;
-  }
+  if (command === undefined) return emitHelp(io);
+  const meta = runMetaCommand(command, rest, io);
+  if (meta !== null) return meta;
   const handler = COMMAND_HANDLERS.get(command);
   if (handler !== undefined) return handler(rest, io);
-
-  io.stderr(`Error: Unknown command "${command}". Run with --help for usage.`);
-  return 1;
+  return unknownCommandExit(command, io);
 }
