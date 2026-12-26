@@ -4,24 +4,14 @@
  * @packageDocumentation
  */
 import { handleUpdateCommand } from "./updateCommand.js";
-import type { CommandRunner } from "./updateCommand.js";
-import { getDiagnosticCrossHint } from "./crossHints.js";
+import type { CliIo } from "./cliIo.js";
+import { runClassify, runGaps, runRoute } from "./cpaCli.js";
 import { buildFeedbackUrl, PACKAGE_VERSION, REPO_URL } from "./feedback.js";
-import { formatDecisionsJson, formatDecisionsText } from "./format.js";
-import { DEFAULT_MAX_BYTES, inspectFiles } from "./router.js";
-import type { FeedbackOptions, InspectOptions, IntakeDecision } from "./types.js";
+import { runInspect } from "./inspectCli.js";
+import { DEFAULT_MAX_BYTES } from "./router.js";
+import type { FeedbackOptions } from "./types.js";
 
-/** Injectable standard streams and terminal flags for CLI execution. */
-export interface CliIo {
-  readonly stdout: (text: string) => void;
-  readonly stderr: (text: string) => void;
-  readonly isTTY: boolean;
-  readonly isCI: boolean;
-  readonly fetchImpl?: typeof fetch;
-  readonly scriptPath?: string;
-  readonly env?: Readonly<Record<string, string | undefined>>;
-  readonly commandRunner?: CommandRunner;
-}
+export type { CliIo } from "./cliIo.js";
 
 function defaultIo(): CliIo {
   return {
@@ -43,6 +33,9 @@ export function renderHelp(interactive: boolean): string {
     "",
     "Usage:",
     "  sovereign-file-intake inspect <path...> [--json] [--max-bytes <n>] [--decode] [--fail-on-mismatch]",
+    "  sovereign-file-intake classify <path...> [--json] [--decode]",
+    "  sovereign-file-intake gaps --engagement <type> <path...> [--format markdown|json|csv] [--prior <json>] [--checklist <json>]",
+    "  sovereign-file-intake route <path...> [--json]",
     "  sovereign-file-intake check-update [--apply] [--dry-run] [--json]",
     "  sovereign-file-intake update [--dry-run] [--json]",
     "  sovereign-file-intake feedback [--bug | --feature] [--title <text>] [--summary <text>] [--logs <text>]",
@@ -56,112 +49,9 @@ export function renderHelp(interactive: boolean): string {
     "  -v, --version       Show package version",
   ];
   if (interactive) {
-    lines.push(
-      "",
-      `Star on GitHub: ${REPO_URL}`,
-      `Send feedback:  ${REPO_URL}/issues/new/choose`,
-    );
+    lines.push("", `Star on GitHub: ${REPO_URL}`, `Send feedback:  ${REPO_URL}/issues/new/choose`);
   }
   return lines.join("\n");
-}
-
-interface ParsedInspectArgs {
-  paths: string[];
-  json: boolean;
-  decode: boolean;
-  failOnMismatch: boolean;
-  maxBytes: number;
-  error?: string;
-}
-
-const INSPECT_BOOL_FLAGS: ReadonlyMap<string, "json" | "decode" | "failOnMismatch"> = new Map([
-  ["--json", "json"], ["--decode", "decode"], ["--fail-on-mismatch", "failOnMismatch"],
-]);
-
-function parseMaxBytesFlag(raw: string | undefined): { value: number; error?: string } {
-  const value = raw !== undefined && /^\d+$/.test(raw) ? Number.parseInt(raw, 10) : Number.NaN;
-  return Number.isSafeInteger(value) ? { value } : { value: DEFAULT_MAX_BYTES, error: "--max-bytes requires a non-negative integer." };
-}
-
-function applyInspectToken(
-  args: readonly string[],
-  index: number,
-  state: ParsedInspectArgs,
-): { nextIndex: number; error?: string } {
-  const arg = args[index] ?? "";
-  const boolKey = INSPECT_BOOL_FLAGS.get(arg);
-  if (boolKey !== undefined) {
-    state[boolKey] = true;
-    return { nextIndex: index };
-  }
-  if (arg === "--max-bytes") {
-    const parsedBytes = parseMaxBytesFlag(args[index + 1]);
-    if (parsedBytes.error !== undefined) {
-      return { nextIndex: index, error: parsedBytes.error };
-    }
-    state.maxBytes = parsedBytes.value;
-    return { nextIndex: index + 1 };
-  }
-  if (arg.startsWith("-")) {
-    return { nextIndex: index, error: `Unknown option: ${arg}` };
-  }
-  state.paths.push(arg);
-  return { nextIndex: index };
-}
-
-function parseInspectArgs(args: readonly string[]): ParsedInspectArgs {
-  const state: ParsedInspectArgs = {
-    paths: [],
-    json: false,
-    decode: false,
-    failOnMismatch: false,
-    maxBytes: DEFAULT_MAX_BYTES,
-  };
-  for (let i = 0; i < args.length; i++) {
-    const step = applyInspectToken(args, i, state);
-    if (step.error !== undefined) return { ...state, error: step.error };
-    i = step.nextIndex;
-  }
-  if (state.paths.length === 0) {
-    return { ...state, error: "inspect requires at least one file path." };
-  }
-  return state;
-}
-
-function emitDiagnosticHints(decisions: readonly IntakeDecision[], io: CliIo): void {
-  for (const decision of decisions) {
-    const hint = getDiagnosticCrossHint(decision);
-    if (hint !== null) io.stderr(hint);
-  }
-}
-
-const FAILURE_FLAGS = new Set<IntakeDecision["reviewFlags"][number]>(["polyglot_suspected", "size_cap_exceeded", "suspicious_filename"]);
-
-function isFailureDecision(decision: IntakeDecision): boolean {
-  return (
-    decision.mismatch ||
-    decision.route === "reject" ||
-    decision.reviewFlags.some((flag) => FAILURE_FLAGS.has(flag))
-  );
-}
-
-async function runInspect(args: readonly string[], io: CliIo): Promise<number> {
-  const parsed = parseInspectArgs(args);
-  if (parsed.error !== undefined) {
-    io.stderr(`Error: ${parsed.error}`);
-    return 1;
-  }
-
-  const options: InspectOptions = { maxBytes: parsed.maxBytes, decode: parsed.decode };
-  const decisions = await inspectFiles(parsed.paths, options);
-  io.stdout(parsed.json ? formatDecisionsJson(decisions) : formatDecisionsText(decisions));
-
-  if (!parsed.json) {
-    emitDiagnosticHints(decisions, io);
-  }
-
-  const hasFailure = decisions.some(isFailureDecision);
-  return parsed.failOnMismatch && hasFailure ? 2 : 0;
 }
 
 async function runCheckUpdate(args: readonly string[], io: CliIo): Promise<number> {
@@ -221,7 +111,13 @@ const HELP_COMMANDS = new Set(["-h", "--help", "help"]);
 const VERSION_COMMANDS = new Set(["-v", "--version"]);
 type CommandHandler = (args: readonly string[], io: CliIo) => Promise<number> | number;
 const COMMAND_HANDLERS: ReadonlyMap<string, CommandHandler> = new Map<string, CommandHandler>([
-  ["inspect", runInspect], ["check-update", runCheckUpdate], ["update", runUpdate], ["feedback", runFeedback],
+  ["inspect", runInspect],
+  ["classify", runClassify],
+  ["gaps", runGaps],
+  ["route", runRoute],
+  ["check-update", runCheckUpdate],
+  ["update", runUpdate],
+  ["feedback", runFeedback],
 ]);
 
 /** Parse CLI arguments and execute the requested intake subcommand. */

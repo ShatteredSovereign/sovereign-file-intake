@@ -4,8 +4,8 @@
 
 ## Layer Rules
 
-- **Library core (`src/index.ts`, `src/router.ts`, `src/sniff*.ts`, `src/decode.ts`, `src/format.ts`, `src/crossHints.ts`, `src/checkUpdate.ts`, `src/feedback.ts`, `src/types.ts`)**: Pure library modules. Never import `src/cli.ts` or call `process.exit()`.
-- **CLI shell (`src/cli.ts`, `src/bin.ts`)**: Argument parsing, I/O wiring, exit-code translation, and executable entry point.
+- **Library core (`src/index.ts`, `src/router.ts`, `src/sniff*.ts`, `src/decode.ts`, `src/format.ts`, `src/crossHints.ts`, `src/checkUpdate.ts`, `src/feedback.ts`, `src/types.ts`, `src/cpa*.ts`)**: Pure library modules. Never import `src/cli.ts` or call `process.exit()`.
+- **CLI shell (`src/cli.ts`, `src/bin.ts`, `src/inspectCli.ts`, `src/cpaCli.ts`, `src/cliIo.ts`)**: Argument parsing, I/O wiring, exit-code translation, and executable entry point.
 
 ## Data Flow
 
@@ -13,3 +13,4 @@
 2. **Binary & Container Sniffing (`src/sniff.ts`, `src/sniffContainers.ts`)**: Detects executables (PE/ELF/Mach-O), PDFs, ZIP-family containers (DOCX/XLSX/PPTX/EPUB/JAR/ZIP), OLE2 containers (DOC/XLS/PPT/OLE2), images, archives, SQLite, truncated headers, and polyglots.
 3. **Text Decoding & Classification (`src/decode.ts`, `src/sniffText.ts`)**: Detects BOMs/UTF-8/UTF-16/Windows-1252 and classifies JSON, HTML, XML, TSV, CSV, Markdown, and plain text.
 4. **Routing & Diagnostics (`src/router.ts`, `src/crossHints.ts`, `src/format.ts`)**: Combines detected type, claimed extension, and review flags into an `IntakeDecision` with recommended downstream Sovereign tool and neutral diagnostic cross-hints.
+5. **CPA Engagement Intake (`src/cpaClassify.ts`, `src/cpaChecklist.ts`, `src/cpaRoute.ts`, `src/cpaPacket.ts`)**: Deterministic, zero-LLM document-type classification, missing-doc gap detection, TIN filename hygiene, and structured routing manifests for Sovereign Accounting Suite extractors. Filename and bounded header cues are heuristics; full PDF content extraction and human CPA review remain required for low-confidence or image-only files.

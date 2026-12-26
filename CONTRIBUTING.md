@@ -23,7 +23,10 @@ npm run smoke
 | `src/feedback.ts` | Secret/path redaction and pre-filled GitHub issue URL builder. |
 | `src/checkUpdate.ts` | Manual-only npm registry update check. |
 | `src/format.ts` | Deterministic text and JSON formatters. |
-| `src/cli.ts`, `src/bin.ts` | Argument parsing, command dispatch, and executable entry point. |
+| `src/cpaClassify.ts`, `src/cpaDocCatalog.ts` | Deterministic CPA document-type classifier and catalog. |
+| `src/cpaChecklist.ts`, `src/cpaReports.ts` | Engagement checklists, gap detection, and Markdown/JSON/CSV missing-docs requests. |
+| `src/cpaRoute.ts`, `src/cpaPacket.ts` | Routing manifests, TIN filename hygiene, and packet orchestration. |
+| `src/cli.ts`, `src/inspectCli.ts`, `src/cpaCli.ts`, `src/bin.ts` | Argument parsing, command dispatch, and executable entry point. |
 
 ## Standards
 

@@ -24,6 +24,7 @@ Filename extensions lie. Clients rename PDFs to `.docx`, upload HTML 502 error p
   - Structured text: JSON, HTML, XML, CSV, TSV, Markdown, plain text.
 - **Safe text decoding**: Strict UTF-8, UTF-8/UTF-16/UTF-32 BOM handling, explicit flagged Windows-1252 fallback (`legacy_encoding_fallback`), and NUL/control-char detection (`null_bytes_in_text`, `binary_as_text`).
 - **Adversarial checks**: Extension mismatch detection, PDF+ZIP / image+ZIP / ZIP+PDF polyglot flagging, truncated header detection, size-cap enforcement, and `lstat` rejection of symlinks/directories/FIFOs.
+- **CPA engagement intake**: Deterministic, zero-LLM classification of W-2 / 1099 / K-1 / 1098 / bank / payroll / trial-balance / prior-year returns, missing-document checklists, TIN filename hygiene (`FM-003`), collision-safe auto-names, and structured routing manifests (`classify`, `gaps`, `route`).
 
 ## Install
 
@@ -66,6 +67,11 @@ sovereign-file-intake update
 
 # Generate a redacted pre-filled GitHub issue URL
 sovereign-file-intake feedback --bug --title "Unexpected route" --summary "..."
+
+# Classify a CPA engagement packet, list missing docs, and emit a routing manifest
+sovereign-file-intake classify ./uploads/* --json
+sovereign-file-intake gaps --engagement 1040_individual ./uploads/* --format markdown
+sovereign-file-intake route ./uploads/* --json
 ```
 
 ## Library Usage
@@ -92,6 +98,16 @@ const decision = await inspectFile("./uploads/report.docx", {
 //   reviewFlags: ["extension_mismatch"]
 // }
 ```
+
+## CPA Engagement Intake
+
+`classify`, `gaps`, and `route` sit on top of magic-byte inspection. The classifier uses deterministic filename, extension, and bounded header/snippet cues. It returns `docType`, `taxYear`, `confidence` (`0..1`), and `matchedSignals` so a CPA can audit the decision.
+
+These heuristics cover clearly named files and uncompressed header text such as `Wage and Tax Statement` or `Form 1099-NEC`. They do **not** replace full PDF content extraction (`sovereign-pdf-extract` / `sovereign-pdf-to-xlsx`) or human CPA review. Image-only scans, ambiguous names (`1099.pdf`, `k1.pdf`), encrypted PDFs, and low-confidence results fail closed to `Unknown` / `Unclassified` or `manual-review`.
+
+Built-in checklists: `1040_individual`, `1120s_scorp`, `1065_partnership`, `small_business_bookkeeping`, `audit_review_compilation`. `--prior` or `--checklist` accepts a JSON array or `{ "received": [...] }` / `{ "required": [...] }` payload for prior-year carryforward.
+
+Filenames that embed SSNs, EINs, or ITINs emit hygiene reason `FM-003`. Outputs redact the identifier to `REDACTED` and never echo the raw 9-digit value.
 
 ## Sovereign Suite Routing
 
@@ -127,6 +143,7 @@ Reproduce locally with `npm run build && npm run benchmark`. Full report: [`docs
 - Bounded 64 KiB head/tail sniffing means a ZIP archive with >512 entries whose OOXML markers live exclusively in the middle of the archive outside both slices will classify as plain `zip`.
 - Polyglot detection checks head and tail slices for secondary ZIP/PDF container signatures; deeply embedded middle-of-file polyglots are out of scope for bounded header sniffing.
 - Magic-byte inspection is an intake routing and hygiene layer, not an antivirus engine or sandbox.
+- CPA classification is a deterministic heuristic over filenames and bounded header cues. It is not a substitute for full PDF text extraction or professional review of the engagement packet.
 
 ## Feedback and Support
 
