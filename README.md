@@ -106,6 +106,15 @@ const decision = await inspectFile("./uploads/report.docx", {
 | `reject` | `pe`, `elf`, `macho`, symlinks, directories, unreadable files | `null` |
 | `unknown` | `sqlite`, `empty`, unknown binary | `null` |
 
+## Part of Infinite Systems
+
+`sovereign-file-intake` is the file intake package in the Infinite Systems Sovereign Suite. The suite supports **BYOK AI**: you bring your own API key when you want assisted document work. Routing and checks in this package stay deterministic.
+
+- [Infinite Systems home](https://infinitesystems.org)
+- [Open-source packages](https://infinitesystems.org/open-source)
+- [Live interactive browser sandboxes](https://infinitesystems.org/demo) (no signup required)
+- [Scale x Module pricing](https://infinitesystems.org/pricing)
+
 ## Benchmark and Stress Suite
 
 Reproduce locally with `npm run build && npm run benchmark`. Full report: [`docs/BENCHMARK.md`](docs/BENCHMARK.md).
