@@ -15,7 +15,9 @@ import {
   hasEncodedTraversal,
   isHostileFileName,
   MAX_INTAKE_NAME_CHARS,
+  splitPathSegments,
 } from "../src/pathGuard.js";
+import { confineToRoot, isInsideRoot, normalizeIntakePath, walkIntakeComponents } from "../src/pathContain.js";
 
 const execFileAsync = promisify(execFile);
 const BIN_PATH = path.resolve("dist/bin.js");
@@ -140,6 +142,72 @@ describe("path traversal and symlink confinement", () => {
 
     const ok = await inspectFile(inside, { intakeRoot: dir });
     expect(ok.route).toBe("text");
+  });
+
+  it("accepts files when intakeRoot or an ancestor directory is a symlink", async () => {
+    const real = await makeTempDir();
+    const holder = await makeTempDir();
+    const alias = path.join(holder, "var-link");
+    await fs.symlink(real, alias);
+    const root = path.join(alias, "intake");
+    await fs.mkdir(root);
+    const sample = path.join(root, "ok.txt");
+    await fs.writeFile(sample, "ok");
+
+    const viaAncestor = await inspectFile(sample, { intakeRoot: root });
+    expect(viaAncestor.route).toBe("text");
+    expect(viaAncestor.reviewFlags).not.toContain("path_escape");
+
+    const linkedRoot = path.join(holder, "root-link");
+    await fs.symlink(root, linkedRoot);
+    const viaLinkedRoot = await inspectFile(path.join(linkedRoot, "ok.txt"), { intakeRoot: linkedRoot });
+    expect(viaLinkedRoot.route).toBe("text");
+  });
+
+  it("keeps native Windows separators legal while still catching traversal segments", async () => {
+    expect(splitPathSegments("C:\\Users\\Temp\\intake\\file.txt")).toEqual(["C:", "Users", "Temp", "intake", "file.txt"]);
+    expect(splitPathSegments("C:/Users/Temp/intake/file.txt")).toEqual(["C:", "Users", "Temp", "intake", "file.txt"]);
+    expect(splitPathSegments("C:\\Users\\Temp\\intake\\..\\secret.txt")).toContain("..");
+    expect(normalizeIntakePath("C:\\Users\\Temp\\intake\\file.txt", "win32")).toBe("C:\\Users\\Temp\\intake\\file.txt");
+    expect(normalizeIntakePath("intake\\..\\secret.txt", "linux")).toBe("intake/../secret.txt");
+    expect(isInsideRoot("/tmp/intake", "/tmp/intake/file.txt")).toBe(true);
+    expect(isInsideRoot("/tmp/intake", "/tmp/outside/file.txt")).toBe(false);
+    expect(isInsideRoot("C:\\Users\\Temp\\Intake", "C:\\Users\\Temp\\Intake\\file.txt", "win32")).toBe(true);
+    expect(isInsideRoot("C:\\Users\\Temp\\Intake", "c:\\users\\temp\\intake\\file.txt", "win32")).toBe(true);
+    expect(isInsideRoot("C:\\Users\\Temp\\Intake", "C:/Users/Temp/Intake/file.txt", "win32")).toBe(true);
+    expect(isInsideRoot("C:\\Users\\Temp\\Intake", "C:\\Users\\Temp\\Other\\file.txt", "win32")).toBe(false);
+
+    const dir = await makeTempDir();
+    const outside = await makeTempDir();
+    const inside = path.join(dir, "ok.txt");
+    await fs.writeFile(inside, "ok");
+    await fs.writeFile(path.join(outside, "leak.txt"), "leak");
+    const native = await inspectFile(inside, { intakeRoot: dir });
+    expect(native.route).toBe("text");
+
+    const mixedHostile = `${dir}${path.sep}..${path.sep === "\\" ? "/" : "\\"}${path.basename(outside)}${path.sep}leak.txt`;
+    const mixed = await inspectFile(mixedHostile, { intakeRoot: dir });
+    expect(mixed.route).toBe("reject");
+    expect(mixed.reviewFlags).toContain("path_escape");
+
+    const relativeHostile = await inspectFile(`..${path.sep}${path.basename(outside)}${path.sep}leak.txt`, {
+      intakeRoot: dir,
+    });
+    expect(relativeHostile.route).toBe("reject");
+  });
+
+  it("handles missing intake roots and missing files without throwing", async () => {
+    const dir = await makeTempDir();
+    const sample = path.join(dir, "ok.txt");
+    await fs.writeFile(sample, "ok");
+    const missingRoot = await inspectFile(sample, { intakeRoot: path.join(dir, "missing-root") });
+    expect(missingRoot.route).toBe("reject");
+    const missingFile = await confineToRoot(path.join(dir, "nope.txt"), dir);
+    expect(missingFile.ok).toBe(true);
+    const missingParent = await confineToRoot(path.join(dir, "no-dir", "nope.txt"), dir);
+    expect(missingParent.ok).toBe(false);
+    const walked = await walkIntakeComponents(sample, dir);
+    expect(walked.ok).toBe(true);
   });
 
   it("does not walk directory symlink entries during packet intake", async () => {

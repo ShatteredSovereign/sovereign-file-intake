@@ -3,15 +3,16 @@
  *
  * @packageDocumentation
  */
-import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { confineToRoot, walkIntakeComponents, type PathGuardResult } from "./pathContain.js";
 import type { ReviewFlag } from "./types.js";
+
+export type { PathGuardResult } from "./pathContain.js";
 
 /** Maximum accepted path string length. */
 export const MAX_INTAKE_PATH_CHARS = 4096;
 /** Maximum accepted filename length. */
 export const MAX_INTAKE_NAME_CHARS = 255;
-const MAX_COMPONENT_WALK = 256;
 const WINDOWS_RESERVED: ReadonlySet<string> = new Set([
   "CON", "PRN", "AUX", "NUL",
   "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
@@ -20,11 +21,6 @@ const WINDOWS_RESERVED: ReadonlySet<string> = new Set([
 // eslint-disable-next-line no-control-regex -- hostile filename control and bidi marks
 const HOSTILE_NAME_RE = /[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/;
 const ENCODED_TRAVERSAL_RE = /%(?:2e|2f|5c)|%(?:25)+(?:2e|2f|5c)/i;
-
-/** Result of a pre-open intake path check. */
-export type PathGuardResult =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly flag: ReviewFlag; readonly sizeBytes: number };
 
 function fail(flag: ReviewFlag, sizeBytes = 0): PathGuardResult {
   return { ok: false, flag, sizeBytes };
@@ -84,99 +80,6 @@ export function isHostileFileName(fileName: string): boolean {
   return WINDOWS_RESERVED.has(reservedStem(fileName));
 }
 
-function isInsideRoot(root: string, candidate: string): boolean {
-  const rel = path.relative(root, candidate);
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
-}
-
-async function realPathOrNull(target: string): Promise<string | null> {
-  try {
-    return await fs.realpath(target);
-  } catch {
-    return null;
-  }
-}
-
-async function lstatOrNull(target: string): Promise<Awaited<ReturnType<typeof fs.lstat>> | null> {
-  try {
-    return await fs.lstat(target);
-  } catch {
-    return null;
-  }
-}
-
-async function rejectEscapingSymlink(current: string, intakeRoot: string | undefined, sawDotDot: boolean): Promise<PathGuardResult | null> {
-  if (intakeRoot === undefined) return sawDotDot ? fail("path_escape") : null;
-  const real = await realPathOrNull(current);
-  const realRoot = await realPathOrNull(intakeRoot);
-  if (real === null || realRoot === null || !isInsideRoot(realRoot, real)) return fail("path_escape");
-  return null;
-}
-
-function unresolvedAbsolute(filePath: string): string {
-  const unified = filePath.replace(/\\/g, "/");
-  if (unified.startsWith("/")) return unified;
-  return `${process.cwd().replace(/\\/g, "/")}/${unified}`;
-}
-
-async function walkComponents(filePath: string, intakeRoot: string | undefined): Promise<PathGuardResult> {
-  const parts = splitPathSegments(unresolvedAbsolute(filePath));
-  if (parts.length > MAX_COMPONENT_WALK) return fail("path_escape");
-  let current = "";
-  let lastWasSymlink = false;
-  for (const part of parts) {
-    const stepped = await stepWalk({ current, part, lastWasSymlink, intakeRoot });
-    if (!stepped.ok) return stepped.result;
-    current = stepped.current;
-    lastWasSymlink = stepped.lastWasSymlink;
-  }
-  return { ok: true };
-}
-
-async function stepWalk(req: {
-  readonly current: string;
-  readonly part: string;
-  readonly lastWasSymlink: boolean;
-  readonly intakeRoot: string | undefined;
-}): Promise<{ ok: true; current: string; lastWasSymlink: boolean } | { ok: false; result: PathGuardResult }> {
-  if (req.part === ".") return { ok: true, current: req.current, lastWasSymlink: req.lastWasSymlink };
-  if (req.part === "..") {
-    if (req.lastWasSymlink) return { ok: false, result: fail("path_escape") };
-    return { ok: true, current: parentPath(req.current), lastWasSymlink: false };
-  }
-  const current = req.current.length === 0 ? `/${req.part}` : path.join(req.current, req.part);
-  const checked = await checkWalkComponent(current, req.intakeRoot);
-  if (checked.result !== null) return { ok: false, result: checked.result };
-  return { ok: true, current, lastWasSymlink: checked.isSymlink };
-}
-
-function parentPath(current: string): string {
-  if (current.length === 0 || current === "/") return "/";
-  return path.dirname(current);
-}
-
-async function checkWalkComponent(
-  current: string,
-  intakeRoot: string | undefined,
-): Promise<{ result: PathGuardResult | null; isSymlink: boolean }> {
-  const stat = await lstatOrNull(current);
-  if (stat === null) return { result: fail("unreadable_file"), isSymlink: false };
-  if (!stat.isSymbolicLink()) return { result: null, isSymlink: false };
-  const escaped = await rejectEscapingSymlink(current, intakeRoot, false);
-  return { result: escaped, isSymlink: true };
-}
-
-async function confineToRoot(filePath: string, intakeRoot: string): Promise<PathGuardResult> {
-  const realRoot = await realPathOrNull(intakeRoot);
-  if (realRoot === null) return fail("unreadable_file");
-  const parent = path.dirname(path.resolve(filePath));
-  const realParent = await realPathOrNull(parent);
-  if (realParent === null) return fail("path_escape");
-  const candidate = path.join(realParent, path.basename(filePath));
-  if (!isInsideRoot(realRoot, realParent) || !isInsideRoot(realRoot, candidate)) return fail("path_escape");
-  return { ok: true };
-}
-
 function lexicalGuard(filePath: string): PathGuardResult | null {
   if (filePath.length === 0 || filePath.length > MAX_INTAKE_PATH_CHARS) return fail("path_escape");
   if (filePath.includes("\0")) return fail("suspicious_filename");
@@ -192,7 +95,7 @@ function lexicalGuard(filePath: string): PathGuardResult | null {
 export async function guardIntakePath(filePath: string, intakeRoot?: string): Promise<PathGuardResult> {
   const lexical = lexicalGuard(filePath);
   if (lexical !== null) return lexical;
-  const walked = await walkComponents(filePath, intakeRoot);
+  const walked = await walkIntakeComponents(filePath, intakeRoot);
   if (!walked.ok) return walked;
   if (intakeRoot === undefined) return { ok: true };
   return confineToRoot(filePath, intakeRoot);

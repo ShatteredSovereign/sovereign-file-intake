@@ -30,6 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `--help --bogus`, `--version --nope`, and `<subcommand> --bogus` no longer succeed or exit `1`; they exit `2`.
 - Intermediate directory symlink escapes, symlink loops, encoded traversal (`%2e%2e` and double-encoded forms), and mixed `\` separators are rejected with `path_escape`.
 - Hostile filenames (NUL/control characters, Windows reserved stems, trailing dots/spaces, colons, oversized names) fail closed with `suspicious_filename` and quarantine.
+- `--root` confinement now canonicalizes both the intake root and target with `realpath`, allows ancestor OS symlinks such as macOS `/var` -> `/private/var`, accepts native Windows paths, and compares Windows paths case-insensitively.
 
 ## [0.2.0] - 2026-12-24
 

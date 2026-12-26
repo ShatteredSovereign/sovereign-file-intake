@@ -4,7 +4,7 @@
 
 ## Layer Rules
 
-- **Library core (`src/index.ts`, `src/router.ts`, `src/sniff*.ts`, `src/decode.ts`, `src/format.ts`, `src/crossHints.ts`, `src/checkUpdate.ts`, `src/feedback.ts`, `src/types.ts`, `src/pathGuard.ts`, `src/intakeScan.ts`, `src/cpa*.ts`)**: Pure library modules. Never import `src/cli.ts` or call `process.exit()`.
+- **Library core (`src/index.ts`, `src/router.ts`, `src/sniff*.ts`, `src/decode.ts`, `src/format.ts`, `src/crossHints.ts`, `src/checkUpdate.ts`, `src/feedback.ts`, `src/types.ts`, `src/pathGuard.ts`, `src/pathContain.ts`, `src/intakeScan.ts`, `src/cpa*.ts`)**: Pure library modules. Never import `src/cli.ts` or call `process.exit()`.
 - **CLI shell (`src/cli.ts`, `src/bin.ts`, `src/inspectCli.ts`, `src/cpaCli.ts`, `src/cliIo.ts`)**: Argument parsing, I/O wiring, exit-code translation, and executable entry point. Usage errors fail closed with exit code 2.
 
 ## Data Flow
