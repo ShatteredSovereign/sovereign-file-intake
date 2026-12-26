@@ -74,9 +74,9 @@ describe("CPA CLI commands", () => {
   it("fails closed on missing paths, unknown engagement types, and bad formats", async () => {
     const err: string[] = [];
     const io = { stdout: () => {}, stderr: (t: string) => err.push(t), isTTY: false, isCI: true };
-    expect(await runCli(["classify"], io)).toBe(1);
+    expect(await runCli(["classify"], io)).toBe(2);
     expect(await runCli(["gaps", "--engagement", "nope", "missing.pdf"], io)).toBe(1);
-    expect(await runCli(["gaps", "--format"], io)).toBe(1);
+    expect(await runCli(["gaps", "--format"], io)).toBe(2);
     expect(err.join("\n")).toContain("Error:");
   });
 
@@ -143,11 +143,11 @@ describe("CPA CLI commands", () => {
     await fs.writeFile(w2, "%PDF-1.7\n%%EOF");
     const err: string[] = [];
     const io = { stdout: () => {}, stderr: (t: string) => err.push(t), isTTY: false, isCI: true };
-    expect(await runCli(["classify", "--nope", w2], io)).toBe(1);
-    expect(await runCli(["gaps", "--engagement"], io)).toBe(1);
+    expect(await runCli(["classify", "--nope", w2], io)).toBe(2);
+    expect(await runCli(["gaps", "--engagement"], io)).toBe(2);
     expect(await runCli(["gaps", "--checklist", path.join(dir, "missing.json"), w2], io)).toBe(1);
-    expect(await runCli(["gaps", "--engagement", "1040_individual", w2, "--format", "xml"], io)).toBe(1);
-    expect(await runCli(["route"], io)).toBe(1);
+    expect(await runCli(["gaps", "--engagement", "1040_individual", w2, "--format", "xml"], io)).toBe(2);
+    expect(await runCli(["route"], io)).toBe(2);
     expect(err.join("\n")).toContain("Error:");
   });
 

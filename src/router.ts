@@ -7,6 +7,7 @@ import { constants as fsConstants } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { decodeText } from "./decode.js";
+import { guardIntakePath } from "./pathGuard.js";
 import { buildDecision, normalizeExtension, TEXT_DETECTED_TYPES } from "./routePolicy.js";
 import type { DecodedPayload } from "./routePolicy.js";
 import { getMimeType, getOle2DirectoryOffset, sniffBuffer } from "./sniff.js";
@@ -185,6 +186,8 @@ export async function inspectFile(
   filePath: string,
   options: InspectOptions = {},
 ): Promise<IntakeDecision> {
+  const guarded = await guardIntakePath(filePath, options.intakeRoot);
+  if (!guarded.ok) return rejectNonRegular(filePath, guarded.sizeBytes, guarded.flag);
   let stat: Awaited<ReturnType<typeof fs.lstat>>;
   try {
     stat = await fs.lstat(filePath);

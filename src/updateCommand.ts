@@ -107,7 +107,7 @@ export async function handleUpdateCommand(
 ): Promise<number> {
   const flags = parseUpdateFlags(command, args);
   if (flags.error !== undefined) {
-    io.stderr(`${flags.error}`);
+    io.stderr(`Error: ${flags.error}`);
     return 2;
   }
   const result = await checkUpdate({

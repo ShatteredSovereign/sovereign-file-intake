@@ -8,6 +8,7 @@ import * as fs from "node:fs/promises";
 import { classifyCpaDocument } from "./cpaClassify.js";
 import { buildCpaAutoName, sanitizeCpaDisplayName } from "./cpaFileName.js";
 import { scanTinInFileName, TIN_HYGIENE_REASON } from "./cpaTinHygiene.js";
+import { expandIntakePaths } from "./intakeScan.js";
 import { inspectFile } from "./router.js";
 import { buildCpaRoutingManifest, routeCpaFile } from "./cpaRoute.js";
 import type { CpaPacketFile, CpaRoutingManifest, CpaTinHygiene } from "./cpaTypes.js";
@@ -110,8 +111,12 @@ export async function intakeCpaFiles(
   filePaths: readonly string[],
   options: CpaPacketOptions = {},
 ): Promise<CpaPacketFile[]> {
+  const expanded = await expandIntakePaths(filePaths, options.intakeRoot);
   const results: CpaPacketFile[] = [];
-  for (const filePath of filePaths) results.push(await intakeCpaFile(filePath, options));
+  for (const entry of expanded.entries) {
+    const next = entry.root === undefined ? options : { ...options, intakeRoot: entry.root };
+    results.push(await intakeCpaFile(entry.path, next));
+  }
   return results;
 }
 

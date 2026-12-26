@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 import * as path from "node:path";
+import { isHostileFileName } from "./pathGuard.js";
 import type {
   DetectedType,
   IntakeDecision,
@@ -147,7 +148,7 @@ function addUniqueFlag(flags: ReviewFlag[], flag: ReviewFlag): void {
 function addTypeRiskFlags(flags: ReviewFlag[], declaredExt: string, detectedType: DetectedType, name: string): void {
   if (EXECUTABLE_TYPES.has(detectedType) && !EXECUTABLE_EXTENSIONS.has(declaredExt)) addUniqueFlag(flags, "executable_disguised");
   if (TEXT_EXTENSIONS.has(declaredExt) && detectedType === "unknown") addUniqueFlag(flags, "binary_as_text");
-  if (SUSPICIOUS_NAME_RE.test(name)) addUniqueFlag(flags, "suspicious_filename");
+  if (SUSPICIOUS_NAME_RE.test(name) || isHostileFileName(name)) addUniqueFlag(flags, "suspicious_filename");
 }
 
 function collectDecisionFlags(params: {

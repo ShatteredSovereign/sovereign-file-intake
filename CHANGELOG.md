@@ -2,10 +2,9 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-- Replaced an em dash in the README.
-- Added a Part of Infinite Systems section to the README.
+## [Unreleased]
 
 ### Added
 - Deterministic CPA engagement document classifier (`classify`) covering W-2, 1099 variants, Schedule K-1, 1098, bank statements, payroll registers, trial balances, fixed-asset schedules, and prior-year 1040/1120-S/1065 returns, with fail-closed `Unknown` / `Unclassified` fallbacks, tax-year detection, bounded confidence, and explainable `matchedSignals`.
@@ -13,11 +12,25 @@ All notable changes to this project will be documented in this file.
 - Deterministic routing manifests (`route`) with structured argv arrays for `sovereign-pdf-extract`, `sovereign-pdf-to-xlsx`, `sovereign-ooxml-text-extract`, and `sovereign-legacy-office-extract`, plus quarantine/manual-review for rejected, encrypted, or unknown files.
 - PII/TIN filename hygiene (`FM-003`) that detects SSN/EIN/ITIN patterns and redacts them to `REDACTED` in auto-names, reports, and manifests.
 - Collision-safe cross-platform auto-names that reject path traversal, illegal characters, and Windows reserved stems (`FM-008`, `FM-010`).
+- CLI `--root <dir>` confinement for `inspect`, `classify`, `gaps`, and `route`, plus bounded directory intake walks that never follow symlink entries.
+- Built-binary regression tests for unknown flags, missing flag values, and trailing arguments after `--help` / `--version` / `help`.
+- Dedicated hostile-input regressions for filenames, encoded traversal, symlink escapes/loops, and corrupt/truncated/empty/oversized files.
+
+### Changed
+- Replaced an em dash in the README.
+- Added a Part of Infinite Systems section to the README.
+- CLI usage errors (unknown flags, missing flag values, invalid flag values, and unexpected trailing arguments) now fail closed with exit code `2` and a clean `Error:` stderr line.
+- CPA routing quarantines files flagged `suspicious_filename`, `path_escape`, `size_cap_exceeded`, or `truncated_header`.
+- Display names in CPA manifests strip control characters, trailing dots/spaces, and colon ADS markers.
 
 ### Fixed
 - CLI subcommand dispatch no longer reads `Object.prototype` keys (`constructor`, `toString`, `__proto__`), so hostile command names fail closed with a clean error instead of a stack trace (`FM-026`).
 - Offset-0 magic signatures for ZIP, OLE2, images, and archives now win over the 1024-byte `%PDF-` window scan, and rival PDF markers are flagged as polyglots (`FM-027`).
 - `--max-bytes` rejects non-safe integers, and library `maxBytes` values that are `NaN`, `Infinity`, or negative fail closed with `size_cap_exceeded` (`FM-029`).
+- `--help --bogus`, `--version --nope`, and `<subcommand> --bogus` no longer succeed or exit `1`; they exit `2`.
+- Intermediate directory symlink escapes, symlink loops, encoded traversal (`%2e%2e` and double-encoded forms), and mixed `\` separators are rejected with `path_escape`.
+- Hostile filenames (NUL/control characters, Windows reserved stems, trailing dots/spaces, colons, oversized names) fail closed with `suspicious_filename` and quarantine.
+- `--root` confinement now canonicalizes both the intake root and target with `realpath`, allows ancestor OS symlinks such as macOS `/var` -> `/private/var`, accepts native Windows paths, and compares Windows paths case-insensitively.
 
 ## [0.2.0] - 2026-12-24
 

@@ -5,6 +5,7 @@
  */
 import { cpaFileToken } from "./cpaDocCatalog.js";
 import { isAsciiAlnum, MAX_CPA_NAME_CHARS, normalizeCpaText } from "./cpaNormalize.js";
+import { isHostileFileName, MAX_INTAKE_NAME_CHARS } from "./pathGuard.js";
 import { redactTinText } from "./cpaTinHygiene.js";
 import type { CpaDocType } from "./cpaTypes.js";
 
@@ -103,10 +104,24 @@ export function buildCpaAutoName(input: CpaAutoNameInput): string {
   return `${safeStem}${ext}`;
 }
 
+const ASCII_CONTROL_MAX = 31;
+const ASCII_DEL = 127;
+
+function stripDisplayControls(input: string): string {
+  let out = "";
+  for (let i = 0; i < input.length && out.length < MAX_INTAKE_NAME_CHARS; i++) {
+    const code = input.charCodeAt(i);
+    if (code <= ASCII_CONTROL_MAX || code === ASCII_DEL) continue;
+    out += input[i] ?? "";
+  }
+  return out.replace(/[. ]+$/g, "").replace(/:/g, "_");
+}
+
 /** Sanitize a single path segment for logs and manifests after TIN redaction. */
 export function sanitizeCpaDisplayName(fileName: string): string {
   const redacted = redactTinText(fileName);
-  const base = redacted.replace(/\\/g, "/").split("/").pop() ?? redacted;
+  const base = stripDisplayControls(redacted.replace(/\\/g, "/").split("/").pop() ?? redacted);
   if (base === "." || base === ".." || base.length === 0) return FALLBACK_SOURCE;
-  return base;
+  if (!isHostileFileName(base)) return base;
+  return guardReservedStem(asciiToken(normalizeCpaText(base, MAX_CPA_NAME_CHARS)));
 }
