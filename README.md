@@ -19,7 +19,7 @@ Filename extensions lie. Clients rename PDFs to `.docx`, upload HTML 502 error p
 - **Bounded reads**: Reads only 64 KiB head/tail slices (plus one 64 KiB OLE2 directory sector read when needed) so multi-GB files never OOM.
 - **Format & container detection**:
   - Documents: PDF (`%PDF-`), OOXML (`docx`, `xlsx`, `pptx` via ZIP entry inspection), legacy OLE2 (`doc`, `xls`, `ppt`, generic `ole2` via UTF-16LE directory entry inspection).
-  - Executables: PE (`MZ`), ELF (`\x7fELF`), Mach-O (32/64/fat) — routed to `reject` and flagged `executable_disguised` when hidden under a non-executable extension.
+  - Executables: PE (`MZ`), ELF (`\x7fELF`), Mach-O (32/64/fat), routed to `reject` and flagged `executable_disguised` when hidden under a non-executable extension.
   - Images & Archives & DBs: PNG, JPEG, GIF, WebP, BMP, TIFF, ZIP, EPUB, JAR, gzip, tar, 7z, rar, bzip2, xz, SQLite.
   - Structured text: JSON, HTML, XML, CSV, TSV, Markdown, plain text.
 - **Safe text decoding**: Strict UTF-8, UTF-8/UTF-16/UTF-32 BOM handling, explicit flagged Windows-1252 fallback (`legacy_encoding_fallback`), and NUL/control-char detection (`null_bytes_in_text`, `binary_as_text`).
