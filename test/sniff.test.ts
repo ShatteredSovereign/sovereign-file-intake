@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getOle2DirectoryOffset, sniffBuffer } from "../src/sniff.js";
+import { getMimeType, getOle2DirectoryOffset, sniffBuffer } from "../src/sniff.js";
 
 function makeZipLocalEntries(names: string[], extraPayload?: Uint8Array): Uint8Array {
   const chunks: Uint8Array[] = [];
@@ -47,6 +47,14 @@ function makeOle2(entryName: string): Uint8Array {
   buf[dirOffset + 66] = 2; // stream object
   return buf;
 }
+
+describe("getMimeType", () => {
+  it("returns octet-stream for prototype-chain type tokens instead of Object.prototype values (FM-026)", () => {
+    expect(getMimeType("constructor" as "pdf")).toBe("application/octet-stream");
+    expect(getMimeType("__proto__" as "pdf")).toBe("application/octet-stream");
+    expect(getMimeType("pdf")).toBe("application/pdf");
+  });
+});
 
 describe("sniffBuffer", () => {
   it("detects empty files", () => {
@@ -181,5 +189,28 @@ describe("sniffBuffer", () => {
     expect(res.detectedType).toBe("pdf");
     expect(res.reviewFlags).toContain("polyglot_suspected");
     expect(res.polyglotTypes).toContain("zip");
+  });
+
+  it("lets offset-0 rival magic win over a windowed %PDF- marker (FM-027)", () => {
+    const png = new Uint8Array(48);
+    png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+    png.set(new TextEncoder().encode("%PDF-1.7"), 16);
+    const pngRes = sniffBuffer({ head: png, tail: png });
+    expect(pngRes.detectedType).toBe("png");
+    expect(pngRes.reviewFlags).toContain("polyglot_suspected");
+    expect(pngRes.polyglotTypes).toContain("pdf");
+
+    const jpeg = new Uint8Array(32);
+    jpeg.set([0xff, 0xd8, 0xff, 0xe0], 0);
+    jpeg.set(new TextEncoder().encode("%PDF-1.7"), 8);
+    const jpegRes = sniffBuffer({ head: jpeg, tail: jpeg });
+    expect(jpegRes.detectedType).toBe("jpeg");
+    expect(jpegRes.reviewFlags).toContain("polyglot_suspected");
+
+    const zipPdf = makeZipLocalEntries(["%PDF-1.7.txt"]);
+    const zipRes = sniffBuffer({ head: zipPdf, tail: zipPdf });
+    expect(zipRes.detectedType).toBe("zip");
+    expect(zipRes.reviewFlags).toContain("polyglot_suspected");
+    expect(zipRes.polyglotTypes).toContain("pdf");
   });
 });

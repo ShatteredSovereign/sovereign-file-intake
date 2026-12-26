@@ -18,8 +18,14 @@ const HEADER_SLICE_BYTES = 65536;
 const TAIL_SLICE_BYTES = 65536;
 const OLE2_DIR_SLICE_BYTES = 65536;
 
+function resolveMaxBytes(options: InspectOptions): number {
+  const value = options.maxBytes ?? DEFAULT_MAX_BYTES;
+  if (!Number.isFinite(value) || value < 0) return 0;
+  return value;
+}
+
 function canDecode(detectedType: DetectedType, sizeBytes: number, options: InspectOptions): boolean {
-  const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
+  const maxBytes = resolveMaxBytes(options);
   const maxDecodeBytes = options.maxDecodeBytes ?? DEFAULT_MAX_DECODE_BYTES;
   return (
     options.decode === true &&
@@ -53,7 +59,7 @@ export function inspectBuffer(
   name: string,
   options: InspectOptions = {},
 ): IntakeDecision {
-  const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
+  const maxBytes = resolveMaxBytes(options);
   const head = bytes.subarray(0, Math.min(bytes.length, HEADER_SLICE_BYTES));
   const tail =
     bytes.length > HEADER_SLICE_BYTES
@@ -139,7 +145,7 @@ async function inspectOpenFile(
   sizeBytes: number,
   options: InspectOptions,
 ): Promise<IntakeDecision> {
-  const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
+  const maxBytes = resolveMaxBytes(options);
   const head = await readSlice(handle, 0, Math.min(sizeBytes, HEADER_SLICE_BYTES));
   const tail =
     sizeBytes > HEADER_SLICE_BYTES

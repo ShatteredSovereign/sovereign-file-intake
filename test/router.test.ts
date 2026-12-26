@@ -101,6 +101,12 @@ describe("router (inspectBuffer & inspectFile)", () => {
     expect(ok.reviewFlags).not.toContain("size_cap_exceeded");
     expect(ok.text).toContain("a,b");
     expect(ok.encoding).toBe("utf-8");
+
+    for (const maxBytes of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, -1]) {
+      const hostile = inspectBuffer(text, "data.csv", { maxBytes, decode: true });
+      expect(hostile.reviewFlags).toContain("size_cap_exceeded");
+      expect(hostile.text).toBeUndefined();
+    }
   });
 
   it("rejects directories, symlinks, and missing files safely via lstat", async () => {

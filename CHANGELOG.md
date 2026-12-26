@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- CLI subcommand dispatch no longer reads `Object.prototype` keys (`constructor`, `toString`, `__proto__`), so hostile command names fail closed with a clean error instead of a stack trace (`FM-026`).
+- Offset-0 magic signatures for ZIP, OLE2, images, and archives now win over the 1024-byte `%PDF-` window scan, and rival PDF markers are flagged as polyglots (`FM-027`).
+- `--max-bytes` rejects non-safe integers, and library `maxBytes` values that are `NaN`, `Infinity`, or negative fail closed with `size_cap_exceeded` (`FM-029`).
+
 ## [0.2.0] - 2026-12-24
 
 ### Added

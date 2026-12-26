@@ -80,7 +80,7 @@ const BINARY_CONTROL_RATIO = 0.05;
 
 /** Return the canonical MIME type string for a detected {@link FileType}. */
 export function getMimeType(type: DetectedType): string {
-  return MIME_BY_TYPE[type];
+  return (Object.hasOwn(MIME_BY_TYPE, type) ? MIME_BY_TYPE[type] : undefined) ?? MIME_BY_TYPE.unknown;
 }
 
 function isPeExecutable(head: Uint8Array): boolean {
@@ -173,11 +173,8 @@ function isZipSignature(head: Uint8Array): boolean {
   );
 }
 
-function sniffDocumentContainer(input: SniffInput, totalSize: number): SniffResult | null {
+function sniffOffset0Document(input: SniffInput, totalSize: number): SniffResult | null {
   const { head, tail, ole2DirSlice } = input;
-  if (indexOfBytes(head, [0x25, 0x50, 0x44, 0x46, 0x2d], 0, PDF_HEADER_SEARCH_WINDOW) !== -1) {
-    return withPolyglotResult("pdf", totalSize < 8, head, tail);
-  }
   if (isZipSignature(head)) {
     const zipType = classifyZipEntries(head, tail);
     const minLen = startsWithBytes(head, [0x50, 0x4b, 0x05, 0x06]) ? 22 : 30;
@@ -196,12 +193,15 @@ function sniffBinaryContainer(input: SniffInput, totalSize: number): SniffResult
   if (execType !== null) {
     return { detectedType: execType, mimeType: getMimeType(execType), reviewFlags: [] };
   }
-  const doc = sniffDocumentContainer(input, totalSize);
-  if (doc !== null) return doc;
+  const offset0Doc = sniffOffset0Document(input, totalSize);
+  if (offset0Doc !== null) return offset0Doc;
 
   const imgOrArc = detectImageOrArchive(head, totalSize);
   if (imgOrArc !== null) {
     return withPolyglotResult(imgOrArc.type, imgOrArc.truncated, head, tail);
+  }
+  if (indexOfBytes(head, [0x25, 0x50, 0x44, 0x46, 0x2d], 0, PDF_HEADER_SEARCH_WINDOW) !== -1) {
+    return withPolyglotResult("pdf", totalSize < 8, head, tail);
   }
   const truncated = detectTruncatedMagic(head, totalSize);
   return truncated !== null
