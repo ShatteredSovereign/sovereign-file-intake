@@ -75,10 +75,13 @@ interface ParsedInspectArgs {
 }
 
 const INSPECT_BOOL_FLAGS: ReadonlyMap<string, "json" | "decode" | "failOnMismatch"> = new Map([
-  ["--json", "json"],
-  ["--decode", "decode"],
-  ["--fail-on-mismatch", "failOnMismatch"],
+  ["--json", "json"], ["--decode", "decode"], ["--fail-on-mismatch", "failOnMismatch"],
 ]);
+
+function parseMaxBytesFlag(raw: string | undefined): { value: number; error?: string } {
+  const value = raw !== undefined && /^\d+$/.test(raw) ? Number.parseInt(raw, 10) : Number.NaN;
+  return Number.isSafeInteger(value) ? { value } : { value: DEFAULT_MAX_BYTES, error: "--max-bytes requires a non-negative integer." };
+}
 
 function applyInspectToken(
   args: readonly string[],
@@ -92,11 +95,11 @@ function applyInspectToken(
     return { nextIndex: index };
   }
   if (arg === "--max-bytes") {
-    const next = args[index + 1];
-    if (next === undefined || !/^\d+$/.test(next)) {
-      return { nextIndex: index, error: "--max-bytes requires a non-negative integer." };
+    const parsedBytes = parseMaxBytesFlag(args[index + 1]);
+    if (parsedBytes.error !== undefined) {
+      return { nextIndex: index, error: parsedBytes.error };
     }
-    state.maxBytes = Number.parseInt(next, 10);
+    state.maxBytes = parsedBytes.value;
     return { nextIndex: index + 1 };
   }
   if (arg.startsWith("-")) {
@@ -216,12 +219,10 @@ function runFeedback(args: readonly string[], io: CliIo): number {
 
 const HELP_COMMANDS = new Set(["-h", "--help", "help"]);
 const VERSION_COMMANDS = new Set(["-v", "--version"]);
-const COMMAND_HANDLERS: Readonly<Record<string, (args: readonly string[], io: CliIo) => Promise<number> | number>> = {
-  inspect: runInspect,
-  "check-update": runCheckUpdate,
-  update: runUpdate,
-  feedback: runFeedback,
-};
+type CommandHandler = (args: readonly string[], io: CliIo) => Promise<number> | number;
+const COMMAND_HANDLERS: ReadonlyMap<string, CommandHandler> = new Map<string, CommandHandler>([
+  ["inspect", runInspect], ["check-update", runCheckUpdate], ["update", runUpdate], ["feedback", runFeedback],
+]);
 
 /** Parse CLI arguments and execute the requested intake subcommand. */
 export async function runCli(argv: readonly string[], io: CliIo = defaultIo()): Promise<number> {
@@ -234,7 +235,7 @@ export async function runCli(argv: readonly string[], io: CliIo = defaultIo()): 
     io.stdout(PACKAGE_VERSION);
     return 0;
   }
-  const handler = COMMAND_HANDLERS[command];
+  const handler = COMMAND_HANDLERS.get(command);
   if (handler !== undefined) return handler(rest, io);
 
   io.stderr(`Error: Unknown command "${command}". Run with --help for usage.`);

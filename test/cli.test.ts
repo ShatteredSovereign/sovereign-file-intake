@@ -216,4 +216,37 @@ describe("CLI prototype-name filename hardening", () => {
     expect(parsed.path).toBe("constructor");
     expect(parsed.reviewFlags).toContain("unreadable_file");
   });
+
+  it("rejects prototype-chain command names without leaking stack traces (FM-026)", async () => {
+    const hostile = ["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__"];
+    for (const command of hostile) {
+      const result = await execFileAsync(process.execPath, [BIN_PATH, command]).then(
+        () => ({ code: 0, stdout: "", stderr: "" }),
+        (err: { code?: number; stdout?: string; stderr?: string }) => ({
+          code: err.code ?? 1,
+          stdout: err.stdout ?? "",
+          stderr: err.stderr ?? "",
+        }),
+      );
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain(`Unknown command "${command}"`);
+      expect(result.stderr).not.toMatch(/TypeError|at runCli|Node.js v/);
+      expect(result.stdout).toBe("");
+    }
+  });
+
+  it("rejects non-safe --max-bytes values without inspecting files (FM-029)", async () => {
+    const dir = await makeTempDir();
+    const sample = path.join(dir, "sample.txt");
+    await fs.writeFile(sample, "hello world");
+    for (const raw of ["NaN", "-1", "Infinity", "abc", "9007199254740993"]) {
+      const result = await execFileAsync(process.execPath, [BIN_PATH, "inspect", sample, "--max-bytes", raw]).then(
+        () => ({ code: 0, stderr: "" }),
+        (err: { code?: number; stderr?: string }) => ({ code: err.code ?? 1, stderr: err.stderr ?? "" }),
+      );
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain("--max-bytes requires a non-negative integer.");
+      expect(result.stderr).not.toMatch(/TypeError|at /);
+    }
+  });
 });
