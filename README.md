@@ -24,7 +24,7 @@ Filename extensions lie. Clients rename PDFs to `.docx`, upload HTML 502 error p
   - Structured text: JSON, HTML, XML, CSV, TSV, Markdown, plain text.
 - **Safe text decoding**: Strict UTF-8, UTF-8/UTF-16/UTF-32 BOM handling, explicit flagged Windows-1252 fallback (`legacy_encoding_fallback`), and NUL/control-char detection (`null_bytes_in_text`, `binary_as_text`).
 - **Adversarial checks**: Extension mismatch detection, PDF+ZIP / image+ZIP / ZIP+PDF polyglot flagging, truncated header detection, size-cap enforcement, hostile filename rejection, encoded path-traversal rejection, `--root` confinement, and `lstat` rejection of symlinks/directories/FIFOs. Directory intake walks never follow symlink entries.
-- **CPA engagement intake**: Deterministic, zero-LLM classification of W-2 / 1099 / K-1 / 1098 / bank / payroll / trial-balance / prior-year returns, missing-document checklists, TIN filename hygiene (`FM-003`), collision-safe auto-names, and structured routing manifests (`classify`, `gaps`, `route`).
+- **CPA engagement intake**: Deterministic classification of W-2 / 1099 / K-1 / 1098 / bank / payroll / trial-balance / prior-year returns, missing-document checklists, TIN filename hygiene (`FM-003`), collision-safe auto-names, and structured routing manifests (`classify`, `gaps`, `route`).
 
 ## Install
 
@@ -61,6 +61,13 @@ sovereign-file-intake inspect ./uploads --json --max-bytes 10485760 --decode --f
 # Manual-only update check (zero background network calls)
 sovereign-file-intake check-update --json
 
+# Local changelog delta only (no registry call)
+sovereign-file-intake check-update --offline --from 0.1.0
+
+# First-launch What's New, then dismiss
+sovereign-file-intake whats-new --state ./whats-new.json
+sovereign-file-intake whats-new --dismiss --state ./whats-new.json
+
 # Explicit opt-in self-update (global installs only; local/npx prints the exact upgrade command)
 sovereign-file-intake update --dry-run
 sovereign-file-intake update
@@ -77,7 +84,7 @@ sovereign-file-intake route ./uploads/* --json
 ## Library Usage
 
 ```ts
-import { inspectFile, inspectBuffer, decodeText } from "sovereign-file-intake";
+import { inspectFile, inspectBuffer, decodeText, readEntityProfile } from "sovereign-file-intake";
 
 const decision = await inspectFile("./uploads/report.docx", {
   maxBytes: 25 * 1024 * 1024,
@@ -97,6 +104,9 @@ const decision = await inspectFile("./uploads/report.docx", {
 //   mismatch: true,
 //   reviewFlags: ["extension_mismatch"]
 // }
+
+const profile = await readEntityProfile("./engagement/entity-profile.json");
+// profile.schemaVersion === "sovereign.entity-profile.v1"
 ```
 
 ## CPA Engagement Intake
@@ -124,7 +134,7 @@ Filenames that embed SSNs, EINs, or ITINs emit hygiene reason `FM-003`. Outputs 
 
 ## Part of Infinite Systems
 
-`sovereign-file-intake` is the file intake package in the Infinite Systems Sovereign Suite. The suite supports **BYOK AI**: you bring your own API key when you want assisted document work. Routing and checks in this package stay deterministic.
+`sovereign-file-intake` is the file intake package in the Infinite Systems Sovereign Suite, built with Grok Build. Optional assisted document work is **BYOK-only**: you bring your own API key. This package does not run local inference. Routing and checks stay deterministic.
 
 - [Infinite Systems home](https://infinitesystems.org)
 - [Open-source packages](https://infinitesystems.org/open-source)
