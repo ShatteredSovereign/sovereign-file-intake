@@ -9,6 +9,9 @@ and this project adheres to Semantic Versioning.
 
 ### Features
 
+- Canonical `sovereign.entity-profile.v1` reader and additive writer with alias support, fiscal-year-start mapping, original `entityType` spelling preservation, and last-4 EIN/account masking.
+- Offline Ed25519 `SOV1` licensing with Infinite Systems LLC's embedded production public key, zero-config `license status|activate|deactivate`, and a PII-free `license-activation.json` store.
+- Loopback UI License & Updates panel with CSRF-protected `GET/POST/DELETE /api/license`. Verification stays on this computer and never phones home.
 - Structured Keep a Changelog sections for `Features`, `Bug fixes`, and `Tax-law updates`.
 - User-initiated `check-update` changelog comparison against the local `CHANGELOG.md` or a user-specified `--changelog` / `--manifest` file, with an aggregated multi-version delta. `--offline` skips the npm registry. No background phone-home, telemetry, or startup fetch.
 - Dismissible first-launch `whats-new` / `--dismiss` state stored in a user-chosen or default config path. Vault, `.vault`, and secret directories are refused with a clear error and non-zero exit.

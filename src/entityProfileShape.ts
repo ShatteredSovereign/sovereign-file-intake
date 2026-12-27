@@ -34,14 +34,24 @@ function putAddressField(
   if (value !== undefined) target[key] = value;
 }
 
+function requireAddressText(value: string | undefined, label: string): string {
+  if (value === undefined) {
+    throw new EntityProfileError("invalid_field", `entity-profile.${label} is required.`);
+  }
+  return value;
+}
+
 function addressFromRecord(record: object): EntityProfileAddress {
   const bag = record as Record<string, unknown>;
-  const line1 = optionalText(pickAlias(bag, ["line1", "street"], "address.line1"), "address.line1") ?? "";
+  const line1 = requireAddressText(optionalText(pickAlias(bag, ["line1", "street"], "address.line1"), "address.line1"), "address.line1");
   const address: { -readonly [K in keyof EntityProfileAddress]?: EntityProfileAddress[K] } = { line1 };
   putAddressField(address, "line2", optionalText(bag["line2"], "address.line2"));
-  putAddressField(address, "city", optionalText(bag["city"], "address.city"));
-  putAddressField(address, "state", optionalText(bag["state"], "address.state"));
-  putAddressField(address, "postalCode", optionalText(pickAlias(bag, ["postalCode", "zip"], "address.postalCode"), "address.postalCode"));
+  putAddressField(address, "city", requireAddressText(optionalText(bag["city"], "address.city"), "address.city"));
+  putAddressField(address, "state", requireAddressText(optionalText(bag["state"], "address.state"), "address.state"));
+  putAddressField(address, "postalCode", requireAddressText(
+    optionalText(pickAlias(bag, ["postalCode", "zip"], "address.postalCode"), "address.postalCode"),
+    "address.postalCode",
+  ));
   putAddressField(address, "country", optionalText(bag["country"], "address.country"));
   return address as EntityProfileAddress;
 }

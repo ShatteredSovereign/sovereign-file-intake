@@ -9,6 +9,7 @@ import {
   type EntityAccountingMethod,
   type EntityProfileType,
 } from "./entityProfileTypes.js";
+import { maskEin } from "./tinMask.js";
 
 const MAX_NAME_CHARS = 200;
 const EIN_PATTERN = /^(?:\d{2}-\d{7}|\d{9})$/;
@@ -18,6 +19,8 @@ const FISCAL_MD = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DEFAULT_FISCAL_YEAR_END = "12-31";
 const DEFAULT_ACCOUNTING_METHOD: EntityAccountingMethod = "accrual";
+const DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;
+const FALLBACK_MONTH_DAYS = DAYS_IN_MONTH[0];
 
 const ENTITY_TYPES: ReadonlySet<string> = new Set([
   "sole_prop", "smllc", "partnership", "s_corp", "c_corp", "llc_multi",
@@ -79,11 +82,14 @@ export function parseOptionalId(record: object, key: string): string | undefined
   return value.trim();
 }
 
+function maskedEinError(raw: string): EntityProfileError {
+  const masked = maskEin(raw) ?? "**-***";
+  return new EntityProfileError("invalid_field", `entity-profile.ein must be 9 digits or XX-XXXXXXX (${masked}).`);
+}
+
 function normalizeEin(raw: string): string {
   const trimmed = raw.trim();
-  if (!EIN_PATTERN.test(trimmed)) {
-    throw new EntityProfileError("invalid_field", "entity-profile.ein must be 9 digits or XX-XXXXXXX.");
-  }
+  if (!EIN_PATTERN.test(trimmed)) throw maskedEinError(trimmed);
   if (trimmed.includes("-")) return trimmed;
   return `${trimmed.slice(0, 2)}-${trimmed.slice(2)}`;
 }
@@ -92,9 +98,7 @@ function normalizeEin(raw: string): string {
 export function parseOptionalEin(record: object): string | null {
   const value = pickAlias(record, ["ein", "tin"], "ein");
   if (isOmitted(value)) return null;
-  if (typeof value !== "string") {
-    throw new EntityProfileError("invalid_field", "entity-profile.ein must be 9 digits or XX-XXXXXXX.");
-  }
+  if (typeof value !== "string") throw maskedEinError("");
   return normalizeEin(value);
 }
 
@@ -157,12 +161,29 @@ function normalizeFiscalYearEnd(raw: string): string {
   throw new EntityProfileError("invalid_field", "entity-profile.fiscalYearEnd must be MM-DD or YYYY-MM-DD.");
 }
 
-/** Read fiscalYearEnd; default `12-31`. Alias `fiscalYearStart`. */
-export function parseFiscalYearEnd(record: object): string {
-  const value = pickAlias(record, ["fiscalYearEnd", "fiscalYearStart"], "fiscalYearEnd");
-  if (isOmitted(value)) return DEFAULT_FISCAL_YEAR_END;
+function pad2(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+function dayBeforeMonthDay(md: string): string {
+  const month = Number(md.slice(0, 2));
+  const day = Number(md.slice(3, 5));
+  if (day > 1) return `${md.slice(0, 2)}-${pad2(day - 1)}`;
+  const prevMonth = month === 1 ? 12 : month - 1;
+  return `${pad2(prevMonth)}-${pad2(DAYS_IN_MONTH[prevMonth - 1] ?? FALLBACK_MONTH_DAYS)}`;
+}
+
+function fiscalText(value: unknown, label: string): string {
   if (typeof value !== "string") {
-    throw new EntityProfileError("invalid_field", "entity-profile.fiscalYearEnd must be MM-DD or YYYY-MM-DD.");
+    throw new EntityProfileError("invalid_field", `entity-profile.${label} must be MM-DD or YYYY-MM-DD.`);
   }
   return normalizeFiscalYearEnd(value);
+}
+
+/** Read fiscalYearEnd; default `12-31`. `fiscalYearStart` maps to the day before. */
+export function parseFiscalYearEnd(record: object): string {
+  const bag = record as Record<string, unknown>;
+  if (!isOmitted(bag["fiscalYearEnd"])) return fiscalText(bag["fiscalYearEnd"], "fiscalYearEnd");
+  if (!isOmitted(bag["fiscalYearStart"])) return dayBeforeMonthDay(fiscalText(bag["fiscalYearStart"], "fiscalYearStart"));
+  return DEFAULT_FISCAL_YEAR_END;
 }

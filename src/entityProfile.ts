@@ -74,16 +74,35 @@ function optionalIdentity(record: Record<string, unknown>): Pick<EntityProfile, 
   return out;
 }
 
+const SOURCE_DOCS = new WeakMap<object, Record<string, unknown>>();
+
+function entityTypeRawOf(record: Record<string, unknown>): string | null {
+  const value = record["entityType"];
+  return typeof value === "string" ? value : null;
+}
+
+/** Original on-disk document remembered for additive writes. */
+export function entityProfileSource(profile: EntityProfile): Record<string, unknown> | undefined {
+  const source = SOURCE_DOCS.get(profile);
+  return source === undefined ? undefined : cloneJson(source) as Record<string, unknown>;
+}
+
+function rememberSource(profile: EntityProfile, source: Record<string, unknown>): EntityProfile {
+  SOURCE_DOCS.set(profile, cloneJson(source) as Record<string, unknown>);
+  return profile;
+}
+
 function profileFromRecord(value: Record<string, unknown>): EntityProfile {
   assertSafeTree(value);
   assertSchemaVersion(value);
   const extras = collectExtras(value);
-  return Object.assign({
+  const profile = Object.assign({
     schemaVersion: ENTITY_PROFILE_SCHEMA,
     legalName: parseLegalName(value),
     ...optionalIdentity(value),
     ein: parseOptionalEin(value),
     entityType: parseOptionalEntityType(value),
+    entityTypeRaw: entityTypeRawOf(value),
     taxYear: parseOptionalTaxYear(value),
     state: parseOptionalState(value),
     fiscalYearEnd: parseFiscalYearEnd(value),
@@ -92,6 +111,7 @@ function profileFromRecord(value: Record<string, unknown>): EntityProfile {
     stateRegistrations: parseStateRegistrations(value),
     extras,
   }, extras);
+  return rememberSource(profile, value);
 }
 
 /** Parse and strictly validate a `sovereign.entity-profile.v1` JSON value or string. */

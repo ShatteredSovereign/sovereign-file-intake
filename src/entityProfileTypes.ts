@@ -57,6 +57,7 @@ export interface EntityProfile {
   readonly address: EntityProfileAddress | null;
   readonly stateRegistrations: readonly EntityStateRegistration[];
   readonly extras: Readonly<Record<string, unknown>>;
+  readonly entityTypeRaw: string | null;
 }
 
 /** Fail-closed entity-profile parse or read error. */

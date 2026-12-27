@@ -8,11 +8,16 @@ import { enforceUiSecurity, generateUiToken, type UiSecrets } from "./uiGuard.js
 import { HTTP_BAD_REQUEST, HTTP_INTERNAL_ERROR, sendJson } from "./uiHttp.js";
 import { assertUiBindHost, loopbackUiUrl, parseUiPort, UI_BIND_HOST, UI_DEFAULT_PORT } from "./uiLoopback.js";
 import { dispatchUiRequest } from "./uiRoutes.js";
+import { defaultUiLicenseContext, type UiLicenseContext, type UiLicenseDefaults } from "./uiLicense.js";
 
 /** Options for starting the local UI server. */
 export interface UiServerOptions {
   readonly port?: number;
   readonly host?: string;
+  readonly licenseDir?: string;
+  readonly licensePublicKey?: string | null;
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly cwd?: string;
 }
 
 /** Running local UI server handle. */
@@ -24,6 +29,20 @@ export interface UiServerHandle {
   readonly csrfToken: string;
   readonly closed: Promise<void>;
   close(): Promise<void>;
+}
+
+function uiLicenseDefaults(options: UiServerOptions): UiLicenseDefaults {
+  const defaults: {
+    licenseDir?: string;
+    licensePublicKey?: string | null;
+    env?: Readonly<Record<string, string | undefined>>;
+    cwd?: string;
+  } = {};
+  if (options.licenseDir !== undefined) defaults.licenseDir = options.licenseDir;
+  if (options.licensePublicKey !== undefined) defaults.licensePublicKey = options.licensePublicKey;
+  if (options.env !== undefined) defaults.env = options.env;
+  if (options.cwd !== undefined) defaults.cwd = options.cwd;
+  return defaults;
 }
 
 function boundPort(server: Server, fallback: number): number {
@@ -63,7 +82,12 @@ function listen(server: Server, port: number, host: string): Promise<void> {
 function handleUiRequest(
   req: IncomingMessage,
   res: ServerResponse,
-  ctx: { readonly secrets: UiSecrets; readonly port: number; readonly requestShutdown: () => void },
+  ctx: {
+    readonly secrets: UiSecrets;
+    readonly port: number;
+    readonly requestShutdown: () => void;
+    readonly license: UiLicenseContext;
+  },
 ): void {
   const url = parseUiRequestUrl(req.url);
   if (url === null) {
@@ -76,9 +100,22 @@ function handleUiRequest(
   });
 }
 
-function attachHandler(server: Server, secrets: UiSecrets, fallbackPort: number, requestShutdown: () => void): void {
+function attachHandler(
+  server: Server,
+  ctx: {
+    readonly secrets: UiSecrets;
+    readonly fallbackPort: number;
+    readonly requestShutdown: () => void;
+    readonly license: UiLicenseContext;
+  },
+): void {
   server.on("request", (req, res) => {
-    handleUiRequest(req, res, { secrets, port: boundPort(server, fallbackPort), requestShutdown });
+    handleUiRequest(req, res, {
+      secrets: ctx.secrets,
+      port: boundPort(server, ctx.fallbackPort),
+      requestShutdown: ctx.requestShutdown,
+      license: ctx.license,
+    });
   });
 }
 
@@ -104,8 +141,14 @@ export async function startUiServer(options: UiServerOptions = {}): Promise<UiSe
     resolveClosed = resolve;
   });
   const close = createClose(server, resolveClosed);
-  attachHandler(server, secrets, requested, () => {
-    void close();
+  const license = defaultUiLicenseContext(uiLicenseDefaults(options));
+  attachHandler(server, {
+    secrets,
+    fallbackPort: requested,
+    requestShutdown: () => {
+      void close();
+    },
+    license,
   });
   await listen(server, requested, host);
   const port = boundPort(server, requested);

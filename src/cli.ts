@@ -9,6 +9,7 @@ import { emitUsageError, isMissingFlagValue, isOptionToken, rejectTrailingMetaAr
 import { runClassify, runGaps, runRoute } from "./cpaCli.js";
 import { buildFeedbackUrl, PACKAGE_VERSION, REPO_URL } from "./feedback.js";
 import { runInspect } from "./inspectCli.js";
+import { runLicense } from "./licenseCli.js";
 import { DEFAULT_MAX_BYTES } from "./router.js";
 import type { FeedbackOptions } from "./types.js";
 import { runUi } from "./uiCli.js";
@@ -40,6 +41,7 @@ export function renderHelp(interactive: boolean): string {
     "  sovereign-file-intake gaps --engagement <type> <path...> [--format markdown|json|csv] [--prior <json>] [--checklist <json>] [--root <dir>]",
     "  sovereign-file-intake route <path...> [--json] [--root <dir>]",
     "  sovereign-file-intake ui [--port <n>] [--no-open]",
+    "  sovereign-file-intake license status|activate|deactivate [--json] [--dir <path>] [--key <SOV1>] [--file <path>] [--license-file <path>] [--stdin] [--public-key-file <path>]",
     "  sovereign-file-intake check-update [--apply] [--dry-run] [--json] [--offline] [--changelog <path>] [--manifest <path>] [--from <version>]",
     "  sovereign-file-intake whats-new [--dismiss] [--state <path>] [--changelog <path>] [--json] [--all] [--peek]",
     "  sovereign-file-intake update [--dry-run] [--json]",
@@ -121,6 +123,7 @@ const COMMAND_HANDLERS: ReadonlyMap<string, CommandHandler> = new Map<string, Co
   ["gaps", runGaps],
   ["route", runRoute],
   ["ui", runUi],
+  ["license", runLicense],
   ["check-update", runCheckUpdate],
   ["whats-new", runWhatsNew],
   ["update", runUpdate],

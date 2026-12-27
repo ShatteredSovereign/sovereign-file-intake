@@ -116,8 +116,10 @@ describe("hardened loopback UI server", () => {
     expect(html).not.toContain("cdn.");
     const css = await get(server, "/app.css");
     const js = await get(server, "/app.js");
+    const favicon = await get(server, "/favicon.ico");
     expect(css.status).toBe(200);
     expect(js.status).toBe(200);
+    expect(favicon.status).toBe(200);
     expect(await js.text()).not.toContain("https://");
     const session = await (await get(server, "/api/session")).json() as { csrfToken: string };
     expect(session.csrfToken).toBe(server.csrfToken);

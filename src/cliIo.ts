@@ -15,6 +15,7 @@ export interface CliIo {
   readonly scriptPath?: string;
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly commandRunner?: CommandRunner;
+  readonly readStdin?: () => Promise<string>;
 }
 
 /** POSIX-style usage failure for unknown flags, missing values, and extra args. */

@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 import { PACKAGE_VERSION } from "./feedback.js";
+import { LICENSE_CLIENT_JS, LICENSE_PANEL_HTML } from "./uiLicense.js";
 
 function option(value: string, label: string): string {
   return `<option value="${value}">${label}</option>`;
@@ -30,6 +31,7 @@ export function renderUiPage(): string {
       <p id="session-status" class="muted">Authenticating local session…</p>
       <button type="button" class="secondary" id="shutdown-btn">Shut down UI</button>
     </section>
+${LICENSE_PANEL_HTML}
     <section class="card">
       <h2>Entity Profile</h2>
       <label for="profile-path">entity-profile.json path or folder</label>
@@ -160,6 +162,15 @@ export const UI_CLIENT_JS = `(function () {
       return res.json().then(function (data) { return { ok: res.ok, status: res.status, data: data }; });
     });
   }
+  function apiDelete(path) {
+    return fetch(path, {
+      method: "DELETE",
+      headers: headers(true),
+      credentials: "same-origin"
+    }).then(function (res) {
+      return res.json().then(function (data) { return { ok: res.ok, status: res.status, data: data }; });
+    });
+  }
   function cell(text) {
     var td = document.createElement("td");
     td.textContent = text;
@@ -220,7 +231,9 @@ export const UI_CLIENT_JS = `(function () {
     if (!out.ok) { setText("session-status", out.data.error || "Session failed", "bad"); return; }
     csrf = out.data.csrfToken || "";
     setText("session-status", "Loopback session ready. EIN/TIN values stay masked.", "muted");
+    loadLicense();
   }).catch(function () { setText("session-status", "Session failed", "bad"); });
+${LICENSE_CLIENT_JS}
 
   el("profile-btn").addEventListener("click", function () {
     api("/api/profile", { path: el("profile-path").value }).then(function (out) {

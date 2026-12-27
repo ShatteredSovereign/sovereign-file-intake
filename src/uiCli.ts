@@ -84,7 +84,11 @@ export async function runUi(args: readonly string[], io: CliIo): Promise<number>
   const flags = parseUiCliArgs(args);
   if (flags.error !== undefined) return emitUsageError(io, flags.error);
   try {
-    const handle = await startUiServer({ port: flags.port });
+    const handle = await startUiServer({
+      port: flags.port,
+      env: io.env ?? process.env,
+      cwd: process.cwd(),
+    });
     activeServer = handle;
     emitStarted(io, handle);
     if (shouldOpenBrowser(flags, io)) await openUiBrowser(sessionUrl(handle));
