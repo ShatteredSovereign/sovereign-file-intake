@@ -124,14 +124,33 @@ export function serializeEntityProfile(
   return doc;
 }
 
+function writeFailed(filePath: string): EntityProfileError {
+  return new EntityProfileError("unsafe_path", `Could not write entity-profile: ${filePath}`);
+}
+
+async function assertParentDirectory(filePath: string): Promise<void> {
+  try {
+    const stat = await fs.lstat(path.dirname(filePath));
+    if (!stat.isDirectory()) throw writeFailed(filePath);
+  } catch (err) {
+    if (err instanceof EntityProfileError) throw err;
+    throw writeFailed(filePath);
+  }
+}
+
 async function writeAtomicJson(filePath: string, doc: Record<string, unknown>): Promise<void> {
   const encoded = `${JSON.stringify(doc, null, 2)}\n`;
   if (Buffer.byteLength(encoded, "utf8") > MAX_PROFILE_BYTES) {
     throw new EntityProfileError("invalid_json", "entity-profile must be a regular JSON file within the size cap.");
   }
   const tmp = path.join(path.dirname(filePath), `.${path.basename(filePath)}.${randomBytes(8).toString("hex")}.tmp`);
-  await fs.writeFile(tmp, encoded, { flag: "wx", mode: 0o600 });
-  await fs.rename(tmp, filePath);
+  try {
+    await fs.writeFile(tmp, encoded, { flag: "wx", mode: 0o600 });
+    await fs.rename(tmp, filePath);
+  } catch (err) {
+    if (err instanceof EntityProfileError) throw err;
+    throw writeFailed(filePath);
+  }
 }
 
 /** Atomically write a validated entity-profile document. */
@@ -142,6 +161,7 @@ export async function writeEntityProfile(
 ): Promise<Record<string, unknown>> {
   assertSafeWritePath(filePath);
   await refuseSymlinkTarget(filePath);
+  await assertParentDirectory(filePath);
   const doc = serializeEntityProfile(profile, patch);
   await writeAtomicJson(filePath, doc);
   return doc;

@@ -549,5 +549,6 @@ describe("canonical sovereign.entity-profile.v1 compatibility", () => {
     const blocker = path.join(dir, "not-a-dir");
     await fs.writeFile(blocker, "x");
     await expect(writeEntityProfile(path.join(blocker, "profile.json"), constructed)).rejects.toThrow(/Could not write/);
+    await expect(writeEntityProfile(path.join(dir, "missing-parent", "profile.json"), constructed)).rejects.toThrow(/Could not write/);
   });
 });
