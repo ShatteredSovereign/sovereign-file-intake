@@ -26,6 +26,7 @@ interface ParsedCpaArgs {
 
 const VALUE_FLAGS: ReadonlyMap<string, "engagement" | "format" | "priorPath" | "checklistPath" | "root"> = new Map([
   ["--engagement", "engagement"],
+  ["--entity-type", "engagement"],
   ["--format", "format"],
   ["--prior", "priorPath"],
   ["--checklist", "checklistPath"],
@@ -127,6 +128,7 @@ export async function runClassify(args: readonly string[], io: CliIo): Promise<n
 async function resolveRequired(parsed: ParsedCpaArgs): Promise<readonly CpaDocType[] | null> {
   if (parsed.checklistPath.length > 0) return readOptionalChecklist(parsed.checklistPath);
   if (parsed.priorPath.length > 0) return readOptionalChecklist(parsed.priorPath);
+  if (parsed.engagement.length === 0) return null;
   return getEngagementChecklist(parsed.engagement);
 }
 

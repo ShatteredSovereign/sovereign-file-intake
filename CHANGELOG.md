@@ -9,6 +9,12 @@ and this project adheres to Semantic Versioning.
 
 ### Features
 
+- Browser drag-and-drop and multi-file picker upload on the loopback UI, backed by CSRF-protected `POST /api/upload` into the active intake workspace, with immediate classification, checklist completeness, confidence, and Sovereign Suite module routing.
+- Content-based CPA classification for CSV, JSON, Excel, and PDF snippets using bounded header and text signatures, plus broader filename aliases for bank, trial-balance, payroll, sales-tax, and information-return packets.
+- Classified engagement files route to Sovereign Suite modules (`sovereign-accounting`, `sovereign-workpapers`, `sovereign-payroll`, `sovereign-tax-prep`, `sovereign-eforms`, `sovereign-sales-tax`, `sovereign-fixed-assets`) instead of `manual-review` with a null tool.
+- Engagement and entity-type selection (`1040`, `1120-S`, `1065`, `1120`, `bookkeeping`) in CLI `--engagement` / `--entity-type` and the browser checklist dropdown, including a C-corporation `1120` checklist.
+
+
 - Canonical `sovereign.entity-profile.v1` reader and additive writer with alias support, fiscal-year-start mapping, original `entityType` spelling preservation, and last-4 EIN/account masking.
 - Offline Ed25519 `SOV1` licensing with Infinite Systems LLC's embedded production public key, zero-config `license status|activate|deactivate`, and a PII-free `license-activation.json` store.
 - Loopback UI License & Updates panel with CSRF-protected `GET/POST/DELETE /api/license`. Verification stays on this computer and never phones home.
@@ -22,6 +28,8 @@ and this project adheres to Semantic Versioning.
 ### Bug fixes
 
 - Unknown CLI flags such as `--bogus` and `-Z`, and invalid subcommands, fail closed with a stderr usage error and exit code `2`.
+- Realistic client files such as `chase-checking-jan-2026.csv` and `prior-year-tb-2025.csv` classify from content and no longer leave S-corp packets at 0% completeness on a default 1040 checklist.
+- CSV and other classified non-PDF files no longer fall through to `manual-review` with `tool: null`.
 
 ### Tax-law updates
 

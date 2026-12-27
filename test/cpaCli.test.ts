@@ -51,7 +51,7 @@ describe("CPA CLI commands", () => {
     expect(classified[1]?.classification.docType).toBe("Bank Statement");
 
     const gapsOut: string[] = [];
-    expect(await runCli(["gaps", "--engagement", "1040_individual", w2, "--format", "csv"], {
+    expect(await runCli(["gaps", "--entity-type", "1040", w2, "--format", "csv"], {
       stdout: (t) => gapsOut.push(t),
       stderr: () => {},
       isTTY: false,
@@ -67,8 +67,8 @@ describe("CPA CLI commands", () => {
       isCI: true,
     })).toBe(0);
     const manifest = JSON.parse(routeOut.join("\n")) as { files: Array<{ argv: string[] }> };
-    expect(manifest.files[0]?.argv[0]).toBe("sovereign-pdf-extract");
-    expect(manifest.files[1]?.argv[0]).toBe("sovereign-pdf-to-xlsx");
+    expect(manifest.files[0]?.argv[0]).toBe("sovereign-tax-prep");
+    expect(manifest.files[1]?.argv[0]).toBe("sovereign-accounting");
   });
 
   it("fails closed on missing paths, unknown engagement types, and bad formats", async () => {
@@ -134,7 +134,7 @@ describe("CPA CLI commands", () => {
       isTTY: false,
       isCI: true,
     })).toBe(0);
-    expect(routeOut.join("\n")).toContain("sovereign-pdf-extract");
+    expect(routeOut.join("\n")).toContain("sovereign-tax-prep");
   });
 
   it("rejects unknown CPA flags, missing option values, and unreadable checklist files", async () => {

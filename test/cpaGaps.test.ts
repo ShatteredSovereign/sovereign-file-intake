@@ -13,6 +13,10 @@ describe("CPA engagement checklists and missing-doc gaps", () => {
     for (const id of [
       "1040_individual",
       "1120s_scorp",
+      "1120_ccorp",
+      "1120-S",
+      "1040",
+      "bookkeeping",
       "1065_partnership",
       "small_business_bookkeeping",
       "audit_review_compilation",

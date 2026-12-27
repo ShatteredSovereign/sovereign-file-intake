@@ -27,19 +27,23 @@ function routeFor(fileName: string, detectedType: string, intakeRoute: string, e
 describe("CPA routing manifest and TIN hygiene", () => {
   it("routes tax-form PDFs, tabular PDFs, OOXML, and legacy Office with argv arrays", () => {
     const w2 = routeFor("W-2.pdf", "pdf", "pdf");
-    expect(w2.tool).toBe("sovereign-pdf-extract");
-    expect(w2.argv).toEqual(["sovereign-pdf-extract", "--input", w2.autoName]);
+    expect(w2.tool).toBe("sovereign-tax-prep");
+    expect(w2.modules).toContain("sovereign-eforms");
+    expect(w2.argv).toEqual(["sovereign-tax-prep", "intake", "--input", w2.autoName]);
     expect(w2.argv.join(" ")).not.toContain(";");
 
     const bank = routeFor("Bank_Statement.pdf", "pdf", "pdf");
-    expect(bank.tool).toBe("sovereign-pdf-to-xlsx");
+    expect(bank.tool).toBe("sovereign-accounting");
     expect(Array.isArray(bank.argv)).toBe(true);
 
     const xlsx = routeFor("Payroll_Register.xlsx", "xlsx", "ooxml");
-    expect(xlsx.tool).toBe("sovereign-ooxml-text-extract");
+    expect(xlsx.tool).toBe("sovereign-payroll");
 
     const xls = routeFor("ledger.xls", "xls", "legacy-office");
     expect(xls.tool).toBe("sovereign-legacy-office-extract");
+
+    const sheet = routeFor("notes.xlsx", "xlsx", "ooxml");
+    expect(sheet.tool).toBe("sovereign-ooxml-text-extract");
 
     const rtf = routeCpaFile({
       sourceName: "notes.rtf",

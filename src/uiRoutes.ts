@@ -10,6 +10,7 @@ import {
   HTTP_METHOD_NOT_ALLOWED,
   HTTP_NOT_FOUND,
   HTTP_OK,
+  MAX_UPLOAD_BODY_BYTES,
   readJsonBody,
   sendJson,
   sendText,
@@ -18,6 +19,7 @@ import { renderUiPage, UI_CLIENT_JS, UI_STYLES } from "./uiAssets.js";
 import { loadMaskedEntityProfile } from "./uiProfile.js";
 import { buildClientIntakePacket } from "./uiPacket.js";
 import { scanClientFolder } from "./uiScan.js";
+import { parseUiUploadBody, uploadClientFiles } from "./uiUpload.js";
 import { sessionCookieHeader, type UiSecrets } from "./uiGuard.js";
 import {
   handleLicenseDelete,
@@ -53,6 +55,25 @@ async function handleProfile(req: IncomingMessage, res: ServerResponse): Promise
     return;
   }
   sendJson(res, HTTP_OK, { profile: loaded.profile });
+}
+
+async function handleUpload(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const body = await readJsonBody(req, MAX_UPLOAD_BODY_BYTES);
+  if (!body.ok) {
+    sendJson(res, body.status, { error: body.error });
+    return;
+  }
+  const parsed = parseUiUploadBody(body.data);
+  if (parsed === null) {
+    sendJson(res, HTTP_BAD_REQUEST, { error: "Upload requires one or more files." });
+    return;
+  }
+  const uploaded = await uploadClientFiles(parsed);
+  if (!uploaded.ok) {
+    sendJson(res, HTTP_BAD_REQUEST, { error: uploaded.error });
+    return;
+  }
+  sendJson(res, HTTP_OK, { saved: uploaded.saved, ...uploaded.scan });
 }
 
 async function handleScan(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -114,6 +135,7 @@ function serveStatic(res: ServerResponse, pathname: string, ctx: UiRouteContext)
 async function dispatchPost(req: IncomingMessage, res: ServerResponse, pathname: string, ctx: UiRouteContext): Promise<void> {
   if (pathname === "/api/profile") return handleProfile(req, res);
   if (pathname === "/api/scan") return handleScan(req, res);
+  if (pathname === "/api/upload") return handleUpload(req, res);
   if (pathname === "/api/packet") return handlePacket(req, res);
   if (pathname === "/api/license") return handleLicensePost(req, res, ctx.license);
   if (pathname === "/api/shutdown") {

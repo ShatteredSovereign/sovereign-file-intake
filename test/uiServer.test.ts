@@ -110,6 +110,8 @@ describe("hardened loopback UI server", () => {
     expect(home.headers.get("cache-control")).toBe("no-store");
     const html = await home.text();
     expect(html).toContain("Sovereign File Intake");
+    expect(html).toContain("dropzone");
+    expect(html).toContain("id=\"file-picker\"");
     expect(html).toContain("BYOK-only");
     expect(html).toContain("Grok Build");
     expect(html).not.toContain("Local AI");

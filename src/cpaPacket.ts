@@ -14,7 +14,7 @@ import { buildCpaRoutingManifest, routeCpaFile } from "./cpaRoute.js";
 import type { CpaPacketFile, CpaRoutingManifest, CpaTinHygiene } from "./cpaTypes.js";
 import type { InspectOptions, IntakeDecision } from "./types.js";
 
-const HEADER_CUE_BYTES = 8192;
+const HEADER_CUE_BYTES = 65_536;
 const ENCRYPT_MARKER = "/Encrypt";
 
 /** Options for CPA packet intake. */
