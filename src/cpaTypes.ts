@@ -114,6 +114,7 @@ export interface CpaRouteEntry {
   readonly tool: CpaRouteTool | null;
   readonly modules: readonly CpaRouteTool[];
   readonly argv: readonly string[];
+  readonly command: string;
   readonly reason: string;
 }
 

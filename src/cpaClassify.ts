@@ -96,8 +96,13 @@ function scoreFilename(spec: CpaDocSpec, prepared: PreparedInput, signals: CpaMa
   return pushSignal(signals, { rule: `filename:${needle}`, weight: FILENAME_WEIGHT, source: "filename" });
 }
 
+function structuralNonBankHit(prepared: PreparedInput): boolean {
+  return prepared.contentHits.some((row) => row.docType !== "Bank Statement");
+}
+
 function scoreSnippet(spec: CpaDocSpec, prepared: PreparedInput, signals: CpaMatchedSignal[]): number {
   if (blockedReturnType(spec, prepared)) return 0;
+  if (spec.docType === "Bank Statement" && structuralNonBankHit(prepared)) return 0;
   for (const needle of spec.snippetNeedles) {
     if (containsBoundedNeedle(prepared.snippet, needle) || prepared.snippet.includes(needle)) {
       return pushSignal(signals, { rule: `snippet:${needle}`, weight: SNIPPET_WEIGHT, source: "snippet" });

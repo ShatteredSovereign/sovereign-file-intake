@@ -4,11 +4,10 @@
  * @packageDocumentation
  */
 import { sanitizeCpaDisplayName } from "./cpaFileName.js";
+import { argvForCpaRoute, commandFromArgv } from "./cpaRouteArgv.js";
 import { primarySuiteModule, suiteModulesFor } from "./cpaRouteMap.js";
 import type { CpaClassification, CpaRouteAction, CpaRouteEntry, CpaRouteTool, CpaRoutingManifest } from "./cpaTypes.js";
 
-const INPUT_FLAG = "--input";
-const INTAKE_VERB = "intake";
 const OOXML_TYPES: ReadonlySet<string> = new Set(["docx", "xlsx", "pptx"]);
 const LEGACY_TYPES: ReadonlySet<string> = new Set(["doc", "xls", "ppt", "ole2"]);
 const REJECT_ROUTES: ReadonlySet<string> = new Set(["reject"]);
@@ -27,10 +26,6 @@ export interface CpaRouteInput {
   readonly encryptedPdf: boolean;
 }
 
-function argvFor(tool: CpaRouteTool, autoName: string, suite: boolean): readonly string[] {
-  return suite ? [tool, INTAKE_VERB, INPUT_FLAG, autoName] : [tool, INPUT_FLAG, autoName];
-}
-
 function baseEntry(input: CpaRouteInput): Pick<CpaRouteEntry, "sourceName" | "autoName" | "docType" | "taxYear"> {
   return {
     sourceName: sanitizeCpaDisplayName(input.sourceName),
@@ -40,20 +35,34 @@ function baseEntry(input: CpaRouteInput): Pick<CpaRouteEntry, "sourceName" | "au
   };
 }
 
+function withArgv(input: CpaRouteInput, route: {
+  readonly action: CpaRouteAction;
+  readonly tool: CpaRouteTool | null;
+  readonly modules: readonly CpaRouteTool[];
+  readonly argv: readonly string[];
+  readonly reason: string;
+}): CpaRouteEntry {
+  return {
+    ...baseEntry(input),
+    action: route.action,
+    tool: route.tool,
+    modules: route.modules,
+    argv: route.argv,
+    command: commandFromArgv(route.argv),
+    reason: route.reason,
+  };
+}
+
 function quarantine(input: CpaRouteInput, reason: string, action: CpaRouteAction): CpaRouteEntry {
-  return { ...baseEntry(input), action, tool: null, modules: [], argv: [], reason };
+  return withArgv(input, { action, tool: null, modules: [], argv: [], reason });
 }
 
 function extract(input: CpaRouteInput, tool: CpaRouteTool, reason: string, suite: boolean): CpaRouteEntry {
   const modules = suite ? suiteModulesFor(input.classification.docType) : [tool];
-  return {
-    ...baseEntry(input),
-    action: "extract",
-    tool,
-    modules,
-    argv: argvFor(tool, input.autoName, suite),
-    reason,
-  };
+  const argv = argvForCpaRoute({
+    tool, docType: input.classification.docType, autoName: input.autoName, detectedType: input.detectedType, suite,
+  });
+  return withArgv(input, { action: "extract", tool, modules, argv, reason });
 }
 
 function isLegacyRtf(input: CpaRouteInput): boolean {

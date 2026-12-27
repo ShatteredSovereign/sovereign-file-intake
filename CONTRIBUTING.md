@@ -27,9 +27,9 @@ npm run smoke
 | `src/license*.ts`, `src/licenseCli.ts`, `src/boundedFile.ts` | Offline Ed25519 `SOV1` verification, activation store, bounded key reads, and `license` CLI. |
 | `src/whatsNewCli.ts`, `src/whatsNewState.ts` | Dismissible What's New CLI and local state. |
 | `src/format.ts` | Deterministic text and JSON formatters. |
-| `src/cpaClassify.ts`, `src/cpaDocCatalog.ts` | Deterministic CPA document-type classifier and catalog. |
+| `src/cpaClassify.ts`, `src/cpaDocCatalog.ts`, `src/cpaContent.ts`, `src/cpaCsvHeaders.ts` | Deterministic CPA document-type classifier, catalog, and CSV header signatures. |
 | `src/cpaChecklist.ts`, `src/cpaReports.ts` | Engagement checklists, gap detection, and Markdown/JSON/CSV missing-docs requests. |
-| `src/cpaRoute.ts`, `src/cpaPacket.ts` | Routing manifests, TIN filename hygiene, and packet orchestration. |
+| `src/cpaRoute.ts`, `src/cpaRouteArgv.ts`, `src/cpaPacket.ts` | Routing manifests, live downstream CLI argv, TIN filename hygiene, and packet orchestration. |
 | `src/pathGuard.ts`, `src/pathContain.ts`, `src/intakeScan.ts` | Fail-closed path confinement, hostile filename checks, and bounded directory intake walks. |
 | `src/ui*.ts`, `src/tinMask.ts` | Hardened loopback CPA intake UI, session/CSRF guards, and last-4 EIN/TIN masking. |
 | `src/cli.ts`, `src/cliIo.ts`, `src/inspectCli.ts`, `src/cpaCli.ts`, `src/uiCli.ts`, `src/bin.ts` | Argument parsing, command dispatch, and executable entry point. |
