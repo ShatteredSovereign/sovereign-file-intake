@@ -145,8 +145,7 @@ th, td { text-align: left; padding: 0.4rem 0.35rem; border-bottom: 1px solid var
 /** Application script served at `/app.js`. */
 export const UI_CLIENT_JS = `(function () {
   var params = new URLSearchParams(window.location.search);
-  var token = params.get("token") || window.sessionStorage.getItem("sfiToken") || "";
-  if (token) window.sessionStorage.setItem("sfiToken", token);
+  var token = params.get("token") || "";
   if (params.has("token")) window.history.replaceState({}, "", "/");
   var csrf = "";
 
@@ -158,7 +157,8 @@ export const UI_CLIENT_JS = `(function () {
     node.textContent = text;
   }
   function headers(mutating) {
-    var out = { "x-sfi-session": token };
+    var out = {};
+    if (token) out["x-sfi-session"] = token;
     if (mutating) {
       out["content-type"] = "application/json";
       out["x-sfi-csrf"] = csrf;

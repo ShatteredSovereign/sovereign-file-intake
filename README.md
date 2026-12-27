@@ -123,7 +123,7 @@ const profile = await readEntityProfile("./engagement/entity-profile.json");
 
 ## Loopback CPA Intake UI
 
-`sfi ui` starts a local HTTP server bound strictly to `127.0.0.1`. The default `--port 0` asks the OS for an ephemeral port. `--no-open` skips the browser for headless runs. Each process mints a session token and a CSRF token. API calls require the session token; mutating requests also require the CSRF header plus loopback `Host`/`Origin` checks. `POST /api/shutdown` stops the server cleanly.
+`sfi ui` starts a local HTTP server bound strictly to `127.0.0.1`. The default `--port 0` asks the OS for an ephemeral port. `--no-open` skips the browser for headless runs. Each process mints a session token and a CSRF token. Opening `/?token=` with a matching token overwrites any stale `sfi_session` cookie and redirects to `/`. API calls require the session token; mutating requests also require the CSRF header plus loopback `Host`/`Origin` checks. `POST /api/shutdown` stops the server cleanly.
 
 The UI loads shared `entity-profile.json`, scans a client folder with the same path confinement as the CLI, and accepts drag-and-drop or multi-file picker uploads into the active intake workspace. Uploaded files are classified immediately. The review table shows detected type, confidence, routed Sovereign Suite module, missing-document checklists, and TIN hygiene warnings, and the UI can write a client intake packet to a safe output directory. EIN/TIN values display as last-4 masks (`**-***1234`) and state account numbers display as `****` plus the last 4. Raw identifiers never appear in logs, API responses, packet exports, or the browser.
 

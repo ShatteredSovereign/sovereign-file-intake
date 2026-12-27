@@ -33,7 +33,10 @@ describe("loopback drag-and-drop upload API", () => {
   it("serves a dropzone and file picker and uploads into the workspace", async () => {
     const server = await startUiServer({ port: 0, host: "127.0.0.1" });
     servers.push(server);
-    const home = await fetch(new URL(`/?token=${server.sessionToken}`, server.url));
+    const boot = await fetch(new URL(`/?token=${server.sessionToken}`, server.url), { redirect: "manual" });
+    expect(boot.status).toBe(302);
+    const cookie = (boot.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+    const home = await fetch(new URL("/", server.url), { headers: { cookie } });
     const html = await home.text();
     expect(html).toContain("dropzone");
     expect(html).toContain("type=\"file\"");

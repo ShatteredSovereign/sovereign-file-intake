@@ -6,6 +6,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 export const HTTP_OK = 200;
+export const HTTP_FOUND = 302;
 export const HTTP_BAD_REQUEST = 400;
 export const HTTP_UNAUTHORIZED = 401;
 export const HTTP_FORBIDDEN = 403;
@@ -50,6 +51,12 @@ export interface UiTextPayload {
 export function sendText(res: ServerResponse, status: number, payload: UiTextPayload): void {
   writeHead(res, status, payload.contentType, payload.extra);
   res.end(payload.body);
+}
+
+/** Redirect a browser GET and keep the same security headers as other UI responses. */
+export function sendRedirect(res: ServerResponse, location: string, extra?: Record<string, string>): void {
+  writeHead(res, HTTP_FOUND, "text/plain; charset=utf-8", { Location: location, ...(extra ?? {}) });
+  res.end();
 }
 
 /** JSON object body accepted by UI POST handlers. */

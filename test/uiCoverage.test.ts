@@ -178,8 +178,9 @@ describe("UI coverage for fail-closed branches", () => {
   it("covers route failures, index.html, busy ports, and CLI open/close paths", async () => {
     const server = await startUiServer();
     servers.push(server);
-    const index = await fetch(new URL(`/index.html?token=${server.sessionToken}`, server.url));
-    expect(index.status).toBe(200);
+    const index = await fetch(new URL(`/index.html?token=${server.sessionToken}`, server.url), { redirect: "manual" });
+    expect(index.status).toBe(302);
+    expect(index.headers.get("location")).toBe("/index.html");
     const badJson = await fetch(new URL("/api/profile", server.url), {
       method: "POST",
       headers: { ...auth(server, true), "content-type": "application/json" },

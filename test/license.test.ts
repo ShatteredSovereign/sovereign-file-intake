@@ -221,7 +221,10 @@ describe("sfi license CLI and UI", () => {
     const dir = await tmpDir();
     const server = await startUiServer({ port: 0, host: "127.0.0.1", licenseDir: dir, licensePublicKey: PUBLIC_RAW });
     servers.push(server);
-    const html = await (await fetch(new URL(`/?token=${server.sessionToken}`, server.url))).text();
+    const boot = await fetch(new URL(`/?token=${server.sessionToken}`, server.url), { redirect: "manual" });
+    expect(boot.status).toBe(302);
+    const cookie = (boot.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+    const html = await (await fetch(new URL("/", server.url), { headers: { cookie } })).text();
     expect(html).toMatch(/License &amp; Updates/);
     expect(html).toMatch(/Activate Offline/);
     expect(html).toMatch(/Community \/ Free/);
