@@ -30,7 +30,8 @@ npm run smoke
 | `src/cpaChecklist.ts`, `src/cpaReports.ts` | Engagement checklists, gap detection, and Markdown/JSON/CSV missing-docs requests. |
 | `src/cpaRoute.ts`, `src/cpaPacket.ts` | Routing manifests, TIN filename hygiene, and packet orchestration. |
 | `src/pathGuard.ts`, `src/pathContain.ts`, `src/intakeScan.ts` | Fail-closed path confinement, hostile filename checks, and bounded directory intake walks. |
-| `src/cli.ts`, `src/cliIo.ts`, `src/inspectCli.ts`, `src/cpaCli.ts`, `src/bin.ts` | Argument parsing, command dispatch, and executable entry point. |
+| `src/ui*.ts`, `src/tinMask.ts` | Hardened loopback CPA intake UI, session/CSRF guards, and last-4 EIN/TIN masking. |
+| `src/cli.ts`, `src/cliIo.ts`, `src/inspectCli.ts`, `src/cpaCli.ts`, `src/uiCli.ts`, `src/bin.ts` | Argument parsing, command dispatch, and executable entry point. |
 
 ## Standards
 

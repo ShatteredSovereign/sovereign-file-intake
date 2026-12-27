@@ -1,0 +1,250 @@
+/**
+ * Self-contained HTML, CSS, and browser script for the loopback CPA intake UI.
+ *
+ * @packageDocumentation
+ */
+import { PACKAGE_VERSION } from "./feedback.js";
+
+function option(value: string, label: string): string {
+  return `<option value="${value}">${label}</option>`;
+}
+
+/** HTML document served at `/`. Tokens stay in JS memory after bootstrap. */
+export function renderUiPage(): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sovereign File Intake</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header>
+    <h1>Sovereign File Intake</h1>
+    <p class="muted">Local CPA intake UI · v${PACKAGE_VERSION} · loopback only · BYOK-only Sovereign Suite · built with Grok Build</p>
+  </header>
+  <main>
+    <section class="card" id="session-card">
+      <h2>Session</h2>
+      <p id="session-status" class="muted">Authenticating local session…</p>
+      <button type="button" class="secondary" id="shutdown-btn">Shut down UI</button>
+    </section>
+    <section class="card">
+      <h2>Entity Profile</h2>
+      <label for="profile-path">entity-profile.json path or folder</label>
+      <input id="profile-path" type="text" autocomplete="off" spellcheck="false">
+      <button type="button" id="profile-btn">Load profile</button>
+      <div id="profile-view" class="muted">EIN/TIN values display as last-4 masks only.</div>
+    </section>
+    <section class="card">
+      <h2>Folder Scan and CPA Review</h2>
+      <div class="row">
+        <div>
+          <label for="folder-path">Client folder</label>
+          <input id="folder-path" type="text" autocomplete="off" spellcheck="false">
+        </div>
+        <div>
+          <label for="engagement">Engagement checklist</label>
+          <select id="engagement">
+            ${option("1040_individual", "1040 individual")}
+            ${option("1120s_scorp", "1120-S S corporation")}
+            ${option("1065_partnership", "1065 partnership")}
+            ${option("small_business_bookkeeping", "Small business bookkeeping")}
+            ${option("audit_review_compilation", "Audit / review / compilation")}
+          </select>
+        </div>
+      </div>
+      <button type="button" id="scan-btn">Scan folder</button>
+      <div id="scan-view"></div>
+    </section>
+    <section class="card">
+      <h2>Client Intake Packet</h2>
+      <label for="output-path">Safe output directory</label>
+      <input id="output-path" type="text" autocomplete="off" spellcheck="false">
+      <button type="button" id="packet-btn">Build intake packet</button>
+      <p id="packet-status" class="muted">Writes classifications, gaps, routing, and collision-safe copies.</p>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
+`;
+}
+
+/** Application stylesheet served at `/app.css`. */
+export const UI_STYLES = `:root {
+  color-scheme: light;
+  --bg: #f4f1ea;
+  --ink: #1d2430;
+  --muted: #5c6570;
+  --card: #fffdf8;
+  --line: #d7d0c3;
+  --accent: #1f4d3a;
+  --warn: #8a3b12;
+  --bad: #8b1e1e;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font: 16px/1.45 "Segoe UI", "Helvetica Neue", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+header, main { max-width: 980px; margin: 0 auto; padding: 1.25rem; }
+header { padding-bottom: 0; }
+h1 { margin: 0 0 0.35rem; font-size: 1.6rem; }
+.muted { color: var(--muted); }
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 1rem 1.1rem;
+  margin: 1rem 0;
+}
+label { display: block; margin: 0.6rem 0 0.25rem; font-weight: 600; }
+input, select, button, textarea {
+  font: inherit;
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+input, select, textarea { width: 100%; background: #fff; }
+button {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  cursor: pointer;
+  margin-top: 0.75rem;
+}
+button.secondary { background: #fff; color: var(--ink); }
+table { width: 100%; border-collapse: collapse; margin-top: 0.75rem; }
+th, td { text-align: left; padding: 0.4rem 0.35rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.warn { color: var(--warn); }
+.bad { color: var(--bad); }
+.row { display: grid; gap: 0.75rem; grid-template-columns: 1fr 1fr; }
+@media (max-width: 720px) { .row { grid-template-columns: 1fr; } }
+`;
+
+/** Application script served at `/app.js`. */
+export const UI_CLIENT_JS = `(function () {
+  var params = new URLSearchParams(window.location.search);
+  var token = params.get("token") || window.sessionStorage.getItem("sfiToken") || "";
+  if (token) window.sessionStorage.setItem("sfiToken", token);
+  if (params.has("token")) window.history.replaceState({}, "", "/");
+  var csrf = "";
+
+  function el(id) { return document.getElementById(id); }
+  function setText(id, text, cls) {
+    var node = el(id);
+    if (!node) return;
+    node.className = cls || "";
+    node.textContent = text;
+  }
+  function headers(mutating) {
+    var out = { "x-sfi-session": token };
+    if (mutating) {
+      out["content-type"] = "application/json";
+      out["x-sfi-csrf"] = csrf;
+    }
+    return out;
+  }
+  function api(path, body) {
+    var mutating = body !== undefined;
+    return fetch(path, {
+      method: mutating ? "POST" : "GET",
+      headers: headers(mutating),
+      credentials: "same-origin",
+      body: mutating ? JSON.stringify(body) : undefined
+    }).then(function (res) {
+      return res.json().then(function (data) { return { ok: res.ok, status: res.status, data: data }; });
+    });
+  }
+  function cell(text) {
+    var td = document.createElement("td");
+    td.textContent = text;
+    return td;
+  }
+  function renderProfile(profile) {
+    var view = el("profile-view");
+    if (!view) return;
+    view.textContent = "";
+    var lines = [
+      "Name: " + profile.entityName,
+      "Type: " + profile.entityType,
+      "EIN: " + (profile.einMasked || "none"),
+      "Tax year: " + profile.taxYear,
+      "State: " + profile.filingState,
+      "Year end: " + profile.fiscalYearEnd,
+      "Method: " + profile.accountingMethod
+    ];
+    view.textContent = lines.join(" · ");
+  }
+  function renderScan(result) {
+    var view = el("scan-view");
+    if (!view) return;
+    view.textContent = "";
+    var summary = document.createElement("p");
+    summary.textContent = "Completion " + result.gaps.completionPercent.toFixed(1) + "% · missing " + result.gaps.missing.join(", ");
+    view.appendChild(summary);
+    if (result.hygieneWarnings.length) {
+      var warn = document.createElement("p");
+      warn.className = "warn";
+      warn.textContent = "TIN hygiene: " + result.hygieneWarnings.join("; ");
+      view.appendChild(warn);
+    }
+    var table = document.createElement("table");
+    var head = document.createElement("tr");
+    ["File", "Type", "Year", "Hygiene"].forEach(function (label) {
+      var th = document.createElement("th");
+      th.textContent = label;
+      head.appendChild(th);
+    });
+    table.appendChild(head);
+    result.files.forEach(function (file) {
+      var tr = document.createElement("tr");
+      tr.appendChild(cell(file.sourceName));
+      tr.appendChild(cell(file.docType));
+      tr.appendChild(cell(file.taxYear === null ? "unknown" : String(file.taxYear)));
+      tr.appendChild(cell(file.hygieneDetected ? file.hygieneReason : "ok"));
+      table.appendChild(tr);
+    });
+    view.appendChild(table);
+  }
+
+  api("/api/session").then(function (out) {
+    if (!out.ok) { setText("session-status", out.data.error || "Session failed", "bad"); return; }
+    csrf = out.data.csrfToken || "";
+    setText("session-status", "Loopback session ready. EIN/TIN values stay masked.", "muted");
+  }).catch(function () { setText("session-status", "Session failed", "bad"); });
+
+  el("profile-btn").addEventListener("click", function () {
+    api("/api/profile", { path: el("profile-path").value }).then(function (out) {
+      if (!out.ok) { setText("profile-view", out.data.error || "Profile load failed", "bad"); return; }
+      renderProfile(out.data.profile);
+    });
+  });
+  el("scan-btn").addEventListener("click", function () {
+    api("/api/scan", { folder: el("folder-path").value, engagement: el("engagement").value }).then(function (out) {
+      if (!out.ok) { setText("scan-view", out.data.error || "Scan failed", "bad"); return; }
+      renderScan(out.data);
+    });
+  });
+  el("packet-btn").addEventListener("click", function () {
+    api("/api/packet", {
+      folder: el("folder-path").value,
+      outputDir: el("output-path").value,
+      engagement: el("engagement").value,
+      profilePath: el("profile-path").value
+    }).then(function (out) {
+      if (!out.ok) { setText("packet-status", out.data.error || "Packet build failed", "bad"); return; }
+      setText("packet-status", "Wrote " + out.data.fileCount + " files to " + out.data.outputDir, "muted");
+    });
+  });
+  el("shutdown-btn").addEventListener("click", function () {
+    api("/api/shutdown", {}).then(function () {
+      setText("session-status", "UI shut down.", "muted");
+    });
+  });
+})();
+`;

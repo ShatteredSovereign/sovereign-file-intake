@@ -1,7 +1,8 @@
 {
   "security": {
     "allowChildProcess": [
-      "src/selfUpdate.ts"
+      "src/selfUpdate.ts",
+      "src/uiOpen.ts"
     ]
   }
 }

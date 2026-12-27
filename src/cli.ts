@@ -11,6 +11,7 @@ import { buildFeedbackUrl, PACKAGE_VERSION, REPO_URL } from "./feedback.js";
 import { runInspect } from "./inspectCli.js";
 import { DEFAULT_MAX_BYTES } from "./router.js";
 import type { FeedbackOptions } from "./types.js";
+import { runUi } from "./uiCli.js";
 import { runWhatsNew } from "./whatsNewCli.js";
 
 export type { CliIo } from "./cliIo.js";
@@ -38,6 +39,7 @@ export function renderHelp(interactive: boolean): string {
     "  sovereign-file-intake classify <path...> [--json] [--decode] [--root <dir>]",
     "  sovereign-file-intake gaps --engagement <type> <path...> [--format markdown|json|csv] [--prior <json>] [--checklist <json>] [--root <dir>]",
     "  sovereign-file-intake route <path...> [--json] [--root <dir>]",
+    "  sovereign-file-intake ui [--port <n>] [--no-open]",
     "  sovereign-file-intake check-update [--apply] [--dry-run] [--json] [--offline] [--changelog <path>] [--manifest <path>] [--from <version>]",
     "  sovereign-file-intake whats-new [--dismiss] [--state <path>] [--changelog <path>] [--json] [--all] [--peek]",
     "  sovereign-file-intake update [--dry-run] [--json]",
@@ -118,6 +120,7 @@ const COMMAND_HANDLERS: ReadonlyMap<string, CommandHandler> = new Map<string, Co
   ["classify", runClassify],
   ["gaps", runGaps],
   ["route", runRoute],
+  ["ui", runUi],
   ["check-update", runCheckUpdate],
   ["whats-new", runWhatsNew],
   ["update", runUpdate],
