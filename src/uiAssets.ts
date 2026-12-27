@@ -169,14 +169,18 @@ export const UI_CLIENT_JS = `(function () {
     var view = el("profile-view");
     if (!view) return;
     view.textContent = "";
+    var regs = (profile.stateRegistrations || []).map(function (row) {
+      return row.state + " " + row.accountNumber;
+    }).join(", ");
     var lines = [
-      "Name: " + profile.entityName,
-      "Type: " + profile.entityType,
+      "Name: " + (profile.legalName || profile.entityName || ""),
+      "Type: " + (profile.entityType || "none"),
       "EIN: " + (profile.einMasked || "none"),
-      "Tax year: " + profile.taxYear,
-      "State: " + profile.filingState,
+      "Tax year: " + (profile.taxYear || "none"),
+      "State: " + (profile.state || profile.filingState || "none"),
       "Year end: " + profile.fiscalYearEnd,
-      "Method: " + profile.accountingMethod
+      "Method: " + profile.accountingMethod,
+      "Registrations: " + (regs || "none")
     ];
     view.textContent = lines.join(" · ");
   }

@@ -1,8 +1,9 @@
 /**
- * Field validators for `sovereign.entity-profile.v1`.
+ * Field validators for canonical `sovereign.entity-profile.v1`.
  *
  * @packageDocumentation
  */
+import { isOmitted, pickAlias } from "./entityProfileAlias.js";
 import {
   EntityProfileError,
   type EntityAccountingMethod,
@@ -15,112 +16,153 @@ const TAX_YEAR_MIN = 1900;
 const TAX_YEAR_MAX = 2100;
 const FISCAL_MD = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DEFAULT_FISCAL_YEAR_END = "12-31";
+const DEFAULT_ACCOUNTING_METHOD: EntityAccountingMethod = "accrual";
 
 const ENTITY_TYPES: ReadonlySet<string> = new Set([
-  "individual", "sole-prop", "partnership", "llc-partnership", "c-corp", "s-corp", "trust", "estate",
+  "sole_prop", "smllc", "partnership", "s_corp", "c_corp", "llc_multi",
+  "nonprofit", "trust", "individual", "estate",
 ]);
+const ENTITY_ALIASES: Readonly<Record<string, EntityProfileType>> = {
+  llc: "smllc",
+  llc_single: "smllc",
+  single_member_llc: "smllc",
+  single_member: "smllc",
+  disregarded_entity: "smllc",
+  multi_member_llc: "llc_multi",
+  llc_partnership: "llc_multi",
+  scorp: "s_corp",
+  s_corporation: "s_corp",
+  ccorp: "c_corp",
+  c_corporation: "c_corp",
+  corporation: "c_corp",
+  sole_proprietor: "sole_prop",
+  sole_proprietorship: "sole_prop",
+};
 const ACCOUNTING_METHODS: ReadonlySet<string> = new Set(["cash", "accrual", "hybrid"]);
-const US_STATES: ReadonlySet<string> = new Set([
-  "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC", "FL",
-  "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA", "ME",
-  "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH",
-  "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI",
-  "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV", "WI",
-  "WY",
-]);
 
-/** True when `value` is a non-array object. */
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+/** Normalize an entity-type token: trim, lowercase, hyphen/space to underscore. */
+export function normalizeEntityToken(raw: string): string {
+  return raw.trim().toLowerCase().replace(/[-\s]+/g, "_");
 }
 
-/** Read a required non-empty string field. */
-export function requireString(record: object, key: string): string {
-  if (!isRecord(record)) throw new EntityProfileError("invalid_json", "entity-profile must be a JSON object.");
-  const value = record[key];
+function requireTrimmedName(value: unknown, label: string): string {
   if (typeof value !== "string" || value.trim() === "") {
-    throw new EntityProfileError("missing_field", `entity-profile.${key} is required.`);
+    throw new EntityProfileError("missing_field", `entity-profile.${label} is required.`);
+  }
+  const name = value.trim();
+  if (name.length > MAX_NAME_CHARS) {
+    throw new EntityProfileError("invalid_field", `entity-profile.${label} exceeds 200 characters.`);
+  }
+  return name;
+}
+
+/** Read required `legalName`, accepting `entityName` as a read alias. */
+export function parseLegalName(record: object): string {
+  return requireTrimmedName(pickAlias(record, ["legalName", "entityName"], "legalName"), "legalName");
+}
+
+/** Read optional `dbaName`, accepting `dba` as a read alias. */
+export function parseDbaName(record: object): string | undefined {
+  const value = pickAlias(record, ["dbaName", "dba"], "dbaName");
+  if (isOmitted(value)) return undefined;
+  return requireTrimmedName(value, "dbaName");
+}
+
+/** Read an optional identifier string such as `companyId` or `clientId`. */
+export function parseOptionalId(record: object, key: string): string | undefined {
+  const value = (record as Record<string, unknown>)[key];
+  if (isOmitted(value)) return undefined;
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new EntityProfileError("invalid_field", `entity-profile.${key} must be a string.`);
   }
   return value.trim();
 }
 
-/** Validate entityName length. */
-export function parseEntityName(raw: string): string {
-  if (raw.length > MAX_NAME_CHARS) {
-    throw new EntityProfileError("invalid_field", "entity-profile.entityName exceeds 200 characters.");
+function normalizeEin(raw: string): string {
+  const trimmed = raw.trim();
+  if (!EIN_PATTERN.test(trimmed)) {
+    throw new EntityProfileError("invalid_field", "entity-profile.ein must be 9 digits or XX-XXXXXXX.");
   }
-  return raw;
+  if (trimmed.includes("-")) return trimmed;
+  return `${trimmed.slice(0, 2)}-${trimmed.slice(2)}`;
 }
 
-/** Validate a closed entityType token. */
-export function parseEntityType(raw: string): EntityProfileType {
-  const cleaned = raw.toLowerCase();
-  if (!ENTITY_TYPES.has(cleaned)) {
-    throw new EntityProfileError("invalid_field", `entity-profile.entityType is unsupported: ${raw}`);
+/** Read optional EIN; `tin` is a read alias. Empty or absent values are omitted. */
+export function parseOptionalEin(record: object): string | null {
+  const value = pickAlias(record, ["ein", "tin"], "ein");
+  if (isOmitted(value)) return null;
+  if (typeof value !== "string") {
+    throw new EntityProfileError("invalid_field", "entity-profile.ein must be 9 digits or XX-XXXXXXX.");
   }
-  return cleaned as EntityProfileType;
+  return normalizeEin(value);
 }
 
-/** Validate a closed accountingMethod token. */
-export function parseAccountingMethod(raw: string): EntityAccountingMethod {
-  const cleaned = raw.toLowerCase();
+function canonicalEntityType(token: string, raw: string): EntityProfileType {
+  const aliased = ENTITY_ALIASES[token];
+  if (aliased !== undefined) return aliased;
+  if (ENTITY_TYPES.has(token)) return token as EntityProfileType;
+  throw new EntityProfileError("invalid_field", `entity-profile.entityType is unsupported: ${raw}`);
+}
+
+/** Read optional entityType and normalize aliases onto the canonical enum. */
+export function parseOptionalEntityType(record: object): EntityProfileType | null {
+  const value = (record as Record<string, unknown>)["entityType"];
+  if (isOmitted(value)) return null;
+  if (typeof value !== "string") {
+    throw new EntityProfileError("invalid_field", `entity-profile.entityType is unsupported: ${String(value)}`);
+  }
+  return canonicalEntityType(normalizeEntityToken(value), value);
+}
+
+/** Read optional accountingMethod; default `accrual`. Alias `accountingBasis`. */
+export function parseAccountingMethod(record: object): EntityAccountingMethod {
+  const value = pickAlias(record, ["accountingMethod", "accountingBasis"], "accountingMethod");
+  if (isOmitted(value)) return DEFAULT_ACCOUNTING_METHOD;
+  if (typeof value !== "string") {
+    throw new EntityProfileError("invalid_field", "entity-profile.accountingMethod is unsupported.");
+  }
+  const cleaned = value.trim().toLowerCase();
   if (!ACCOUNTING_METHODS.has(cleaned)) {
-    throw new EntityProfileError("invalid_field", `entity-profile.accountingMethod is unsupported: ${raw}`);
+    throw new EntityProfileError("invalid_field", `entity-profile.accountingMethod is unsupported: ${value}`);
   }
   return cleaned as EntityAccountingMethod;
 }
 
-/** Validate taxYear as an integer in range. */
-export function parseTaxYear(value: unknown): number {
+/** Read optional taxYear as an integer in range. */
+export function parseOptionalTaxYear(record: object): number | null {
+  const value = (record as Record<string, unknown>)["taxYear"];
+  if (isOmitted(value)) return null;
   if (typeof value !== "number" || !Number.isInteger(value) || value < TAX_YEAR_MIN || value > TAX_YEAR_MAX) {
     throw new EntityProfileError("invalid_field", "entity-profile.taxYear must be an integer year.");
   }
   return value;
 }
 
-/** Validate a 2-letter US state or DC filingState. */
-export function parseFilingState(raw: string): string {
-  const state = raw.toUpperCase();
-  if (!US_STATES.has(state)) {
-    throw new EntityProfileError("invalid_field", `entity-profile.filingState must be a US state or DC code: ${raw}`);
+/** Read optional state; `filingState` is a read alias. */
+export function parseOptionalState(record: object): string | null {
+  const value = pickAlias(record, ["state", "filingState"], "state");
+  if (isOmitted(value)) return null;
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new EntityProfileError("invalid_field", "entity-profile.state must be a string.");
   }
-  return state;
+  return value.trim().toUpperCase();
 }
 
-/** Validate fiscalYearEnd as MM-DD or YYYY-MM-DD. */
-export function parseFiscalYearEnd(raw: string): string {
-  if (FISCAL_MD.test(raw) || ISO_DATE.test(raw)) return raw;
+function normalizeFiscalYearEnd(raw: string): string {
+  const trimmed = raw.trim();
+  if (FISCAL_MD.test(trimmed)) return trimmed;
+  const iso = ISO_DATE.exec(trimmed);
+  if (iso !== null) return `${iso[2]}-${iso[3]}`;
   throw new EntityProfileError("invalid_field", "entity-profile.fiscalYearEnd must be MM-DD or YYYY-MM-DD.");
 }
 
-/** Validate EIN; individuals may omit it. */
-export function parseEin(record: object, entityType: EntityProfileType): string | null {
-  const value = isRecord(record) ? record["ein"] : undefined;
-  if (value === undefined || value === null || value === "") {
-    if (entityType === "individual") return null;
-    throw new EntityProfileError("missing_field", "entity-profile.ein is required for non-individual entities.");
+/** Read fiscalYearEnd; default `12-31`. Alias `fiscalYearStart`. */
+export function parseFiscalYearEnd(record: object): string {
+  const value = pickAlias(record, ["fiscalYearEnd", "fiscalYearStart"], "fiscalYearEnd");
+  if (isOmitted(value)) return DEFAULT_FISCAL_YEAR_END;
+  if (typeof value !== "string") {
+    throw new EntityProfileError("invalid_field", "entity-profile.fiscalYearEnd must be MM-DD or YYYY-MM-DD.");
   }
-  if (typeof value !== "string" || !EIN_PATTERN.test(value.trim())) {
-    throw new EntityProfileError("invalid_field", "entity-profile.ein must be 9 digits or XX-XXXXXXX.");
-  }
-  return value.trim();
-}
-
-function isScalar(item: unknown): item is string | number | boolean | null {
-  return item === null || typeof item === "string" || typeof item === "number" || typeof item === "boolean";
-}
-
-/** Validate optional metadata as a scalar map without prototype keys. */
-export function parseMetadata(value: unknown): Readonly<Record<string, string | number | boolean | null>> {
-  if (value === undefined) return {};
-  if (!isRecord(value)) throw new EntityProfileError("invalid_field", "entity-profile.metadata must be an object.");
-  const out: Record<string, string | number | boolean | null> = {};
-  for (const [key, item] of Object.entries(value)) {
-    if (key === "__proto__" || key === "constructor" || key === "prototype") {
-      throw new EntityProfileError("invalid_field", "entity-profile.metadata contains a forbidden key.");
-    }
-    if (!isScalar(item)) throw new EntityProfileError("invalid_field", `entity-profile.metadata.${key} must be a scalar.`);
-    out[key] = item;
-  }
-  return out;
+  return normalizeFiscalYearEnd(value);
 }

@@ -25,6 +25,15 @@ export function maskEin(ein: string | null): string | null {
   return `${EIN_MASK_PREFIX}${last4(digitsOf(ein))}`;
 }
 
+/** Mask a state account number as `****` plus the last 4 characters or digits. */
+export function maskAccountNumber(value: string): string {
+  const trimmed = value.trim();
+  const digits = digitsOf(trimmed);
+  if (digits.length >= LAST4) return `****${digits.slice(-LAST4)}`;
+  if (trimmed.length >= LAST4) return `****${trimmed.slice(-LAST4)}`;
+  return "****";
+}
+
 /** Mask an SSN/ITIN as `***-**-1234`. Never returns the raw identifier. */
 export function maskSsn(value: string): string {
   return `${SSN_MASK_PREFIX}${last4(digitsOf(value))}`;

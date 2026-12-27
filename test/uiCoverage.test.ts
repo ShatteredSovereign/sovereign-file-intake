@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { IncomingMessage, request } from "node:http";
 import { Socket } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { maskTinValue } from "../src/tinMask.js";
+import { maskAccountNumber, maskTinValue } from "../src/tinMask.js";
 import { closeActiveUiServer, runUi } from "../src/uiCli.js";
 import { presentedSessionToken } from "../src/uiGuard.js";
 import { readJsonBody } from "../src/uiHttp.js";
@@ -63,6 +63,9 @@ function auth(server: UiServerHandle, mutating = false): Record<string, string> 
 describe("UI coverage for fail-closed branches", () => {
   it("covers remaining mask, token, cookie, and URL helpers", () => {
     expect(maskTinValue("not-a-tin")).toBe("**-*******");
+    expect(maskAccountNumber("LA-99887766")).toBe("****7766");
+    expect(maskAccountNumber("AB")).toBe("****");
+    expect(maskAccountNumber("WXYZ")).toBe("****WXYZ");
     expect(maskTinValue("123456789")).toBe("***-**-6789");
     expect(tokensMatch("a".repeat(64), "b".repeat(63) + "c")).toBe(false);
     expect(tokensMatch("g".repeat(10), "g".repeat(10))).toBe(false);
@@ -75,6 +78,7 @@ describe("UI coverage for fail-closed branches", () => {
     expect(parseUiRequestUrl(undefined)?.pathname).toBe("/");
     expect(parseUiRequestUrl("http://[")).toBeNull();
     expect(maskEntityProfile(parseEntityProfile({ ...PROFILE, ein: null, entityType: "individual", entityName: "Alex" })).einMasked).toBeNull();
+    expect(maskEntityProfile(parseEntityProfile({ ...PROFILE, ein: null, entityType: "individual", entityName: "Alex" })).legalName).toBe("Alex");
   });
 
   it("covers JSON body edge cases", async () => {

@@ -23,7 +23,7 @@ npm run smoke
 | `src/feedback.ts` | Secret/path redaction and pre-filled GitHub issue URL builder. |
 | `src/checkUpdate.ts` | Manual-only npm registry update check. |
 | `src/changelogParse.ts`, `src/changelogDelta.ts`, `src/changelogLoad.ts` | Keep a Changelog parser, multi-version delta, and local manifest loader. |
-| `src/entityProfile.ts` | Shared `sovereign.entity-profile.v1` reader. |
+| `src/entityProfile*.ts` | Shared canonical `sovereign.entity-profile.v1` reader and PII masking. |
 | `src/whatsNewCli.ts`, `src/whatsNewState.ts` | Dismissible What's New CLI and local state. |
 | `src/format.ts` | Deterministic text and JSON formatters. |
 | `src/cpaClassify.ts`, `src/cpaDocCatalog.ts` | Deterministic CPA document-type classifier and catalog. |

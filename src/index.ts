@@ -15,7 +15,15 @@ export {
   parseEntityProfile,
   readEntityProfile,
 } from "./entityProfile.js";
-export type { EntityAccountingMethod, EntityProfile, EntityProfileType } from "./entityProfile.js";
+export type {
+  EntityAccountingMethod,
+  EntityProfile,
+  EntityProfileAddress,
+  EntityProfileType,
+  EntityStateRegistration,
+} from "./entityProfile.js";
+export { maskEntityProfile } from "./entityProfileMask.js";
+export type { MaskedEntityProfile, MaskedStateRegistration } from "./entityProfileMask.js";
 export { getDiagnosticCrossHint } from "./crossHints.js";
 export {
   buildCpaAutoName,

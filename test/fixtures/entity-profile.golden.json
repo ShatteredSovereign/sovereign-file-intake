@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "sovereign.entity-profile.v1",
+  "legalName": "Synthetic Test Holdings LLC",
+  "entityType": "smllc",
+  "ein": "12-3456789",
+  "address": {
+    "line1": "100 Synthetic Way",
+    "city": "Baton Rouge",
+    "state": "LA",
+    "postalCode": "70801",
+    "country": "US"
+  },
+  "stateRegistrations": [
+    {
+      "state": "LA",
+      "accountType": "withholding",
+      "accountNumber": "LA-99887766"
+    },
+    {
+      "state": "LA",
+      "accountType": "unemployment",
+      "accountNumber": "LA-55443322"
+    }
+  ],
+  "payroll": {
+    "payFrequency": "biweekly",
+    "accountNumber": "PR-10002000"
+  },
+  "salesTax": {
+    "filingFrequency": "monthly"
+  },
+  "fixedAssets": {
+    "depreciation": "macrs"
+  }
+}

@@ -148,7 +148,7 @@ describe("hardened loopback UI server", () => {
     await fs.writeFile(path.join(dir, "Bank_Statement.pdf"), "%PDF-1.7\nBank Statement\n%%EOF");
 
     const profileRes = await post(server, "/api/profile", { path: profilePath });
-    const profileBody = await profileRes.json() as { profile: { einMasked: string; entityName: string } };
+    const profileBody = await profileRes.json() as { profile: { einMasked: string; legalName: string } };
     expect(profileRes.status).toBe(200);
     expect(profileBody.profile.einMasked).toBe("**-***6789");
     expect(JSON.stringify(profileBody)).not.toContain("12-3456789");
