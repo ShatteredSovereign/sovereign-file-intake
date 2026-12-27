@@ -21,6 +21,9 @@ const ASCII_CASE_DELTA = 32;
 const ASCII_LOWER_A = 97;
 const ASCII_LOWER_Z = 122;
 const ASCII_CONTROL_MAX = 31;
+const ASCII_TAB = 9;
+const ASCII_LF = 10;
+const ASCII_CR = 13;
 const ASCII_DEL = 127;
 
 /** True when a code unit is an ASCII letter or digit. */
@@ -39,7 +42,12 @@ function inRange(code: number, min: number, max: number): boolean {
   return code >= min && code <= max;
 }
 
+function isKeptWhitespace(code: number): boolean {
+  return code === ASCII_TAB || code === ASCII_LF || code === ASCII_CR;
+}
+
 function isInvisibleOrBidi(code: number): boolean {
+  if (isKeptWhitespace(code)) return false;
   if (code <= ASCII_CONTROL_MAX || code === ASCII_DEL || code === 0xfeff) return true;
   if (inRange(code, 0x200b, 0x200f) || inRange(code, 0x202a, 0x202e)) return true;
   return inRange(code, 0x2066, 0x2069);

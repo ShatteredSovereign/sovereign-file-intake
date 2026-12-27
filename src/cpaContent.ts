@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+import { csvHeaderTokens, matchCsvHeaderHit } from "./cpaCsvHeaders.js";
 import { compactCpaText, isAsciiAlnum, normalizeCpaText } from "./cpaNormalize.js";
 import type { CpaDocType } from "./cpaTypes.js";
 
@@ -86,31 +87,34 @@ function hasBankName(bag: TokenBag): boolean {
   return bag.text.includes("wells fargo") || bag.text.includes("bank of america");
 }
 
-function bankHit(bag: TokenBag): CpaContentHit | null {
+function bankHit(bag: TokenBag, allowName: boolean): CpaContentHit | null {
   const money = hasAny(bag.tokens, ["amount", "debit", "credit", "balance"]);
-  const headers = hasAny(bag.tokens, ["date", "posted", "transactiondate"]) && hasAny(bag.tokens, ["description", "memo", "payee", "narrative"]);
+  const headers = hasAny(bag.tokens, ["date", "posted", "transactiondate", "postingdate"])
+    && hasAny(bag.tokens, ["description", "memo", "payee", "narrative", "merchant"]);
   if (headers && money) return hit("Bank Statement", "content:bank-headers");
-  if (hasBankName(bag) && money) return hit("Bank Statement", "content:bank-name");
+  if (allowName && hasBankName(bag) && money) return hit("Bank Statement", "content:bank-name");
   return null;
 }
 
 function trialBalanceHit(bag: TokenBag): CpaContentHit | null {
-  const account = hasAny(bag.tokens, ["account", "accountcode", "acct", "accountnumber"]);
-  if (account && bag.tokens.has("debit") && bag.tokens.has("credit")) return hit("Trial Balance", "content:tb-headers");
+  const account = hasAny(bag.tokens, ["account", "accountcode", "accountname", "code", "acct", "accountnumber"]);
+  const debitCredit = bag.tokens.has("debit") && bag.tokens.has("credit");
+  const coaBalance = bag.tokens.has("balance") && hasAny(bag.tokens, ["accountcode", "code", "acct", "accountnumber"]);
+  if (account && (debitCredit || coaBalance)) return hit("Trial Balance", "content:tb-headers");
   return null;
 }
 
 function payrollHit(bag: TokenBag): CpaContentHit | null {
-  const employee = hasAny(bag.tokens, ["employee", "employeename", "emp"]);
-  const pay = hasAny(bag.tokens, ["grosspay", "netpay", "federalwithholding", "fica"]);
-  if (employee && pay) return hit("Payroll Register", "content:payroll-headers");
+  const gross = hasAny(bag.tokens, ["gross", "grosspay"]);
+  const pay = hasAny(bag.tokens, ["net", "netpay", "withholding", "federalwithholding", "fica", "federaltax"]);
+  if (gross && pay) return hit("Payroll Register", "content:payroll-headers");
   return null;
 }
 
 function salesTaxHit(bag: TokenBag): CpaContentHit | null {
-  const locality = hasAny(bag.tokens, ["parish", "county"]);
-  const tax = hasAny(bag.tokens, ["taxablesales", "salestax", "taxdue"]);
-  if (bag.tokens.has("state") && locality && tax) return hit("Sales Tax Report", "content:sales-tax-headers");
+  const place = hasAny(bag.tokens, ["state", "parish", "jurisdiction", "domicile", "county"]);
+  const tax = hasAny(bag.tokens, ["taxable", "taxablesales", "salestax", "grosssales", "taxcollected", "taxdue"]);
+  if (place && tax) return hit("Sales Tax Report", "content:sales-tax-headers");
   return null;
 }
 
@@ -121,26 +125,38 @@ function assetHit(bag: TokenBag): CpaContentHit | null {
 }
 
 function vendorHit(bag: TokenBag): CpaContentHit | null {
-  const tin = hasAny(bag.tokens, ["tin", "ein", "taxid"]);
-  if (tin && hasAny(bag.tokens, ["nonemployeecompensation", "nec"])) return hit("1099-NEC", "content:vendor-headers");
+  const party = hasAny(bag.tokens, ["vendor", "payee", "contractor"]);
+  const tin = hasAny(bag.tokens, ["tin", "ein", "ssn", "taxid", "1099"]);
+  if ((party && tin) || (tin && hasAny(bag.tokens, ["nonemployeecompensation", "nec"]))) {
+    return hit("1099-NEC", "content:vendor-headers");
+  }
   return null;
 }
 
-const CONTENT_DETECTORS: ReadonlyArray<(bag: TokenBag) => CpaContentHit | null> = [
-  trialBalanceHit, payrollHit, salesTaxHit, assetHit, vendorHit, bankHit,
-];
+function bodyHits(bag: TokenBag, allowBankName: boolean): CpaContentHit[] {
+  const hits: CpaContentHit[] = [];
+  const found = [
+    trialBalanceHit(bag), payrollHit(bag), salesTaxHit(bag), assetHit(bag), vendorHit(bag), bankHit(bag, allowBankName),
+  ];
+  for (const row of found) {
+    if (row !== null) hits.push(row);
+  }
+  return hits;
+}
+
+function csvHits(snippet: string): readonly CpaContentHit[] | null {
+  const headers = csvHeaderTokens(snippet);
+  if (headers === null) return null;
+  const structural = matchCsvHeaderHit(headers);
+  if (structural !== null) return [structural];
+  return bodyHits(bagFromSnippet(snippet), false);
+}
 
 /**
  * Detect a document type from bounded CSV headers, JSON keys, or PDF/Excel text.
- * Returns every matching signature so the classifier can fail closed on ties.
+ * CSV header rows win over body bank-name tokens such as "Chase".
  */
 export function detectCpaContentHits(snippet: string): readonly CpaContentHit[] {
   if (snippet.trim() === "") return [];
-  const bag = bagFromSnippet(snippet);
-  const hits: CpaContentHit[] = [];
-  for (const detect of CONTENT_DETECTORS) {
-    const found = detect(bag);
-    if (found !== null) hits.push(found);
-  }
-  return hits;
+  return csvHits(snippet) ?? bodyHits(bagFromSnippet(snippet), true);
 }

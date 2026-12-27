@@ -109,6 +109,55 @@ describe("content-based CPA classification and suite routing", () => {
     expect(detectCpaContentHits("State,County,Taxable_Sales,Sales_Tax\nLA,Orleans,1,1\n")[0]?.docType).toBe("Sales Tax Report");
   });
 
+  it("keeps Trial Balance CSVs that mention bank names and classifies opaque CSV headers", async () => {
+    const tbBody = [
+      "account_code,account_name,debit,credit",
+      "1000,Chase Business Checking,78400.00,0.00",
+      "1010,Wells Fargo Savings,22100.00,0.00",
+      "1020,Bank of America Operating,1500.00,0.00",
+    ].join("\n");
+    const tb = classifyCpaDocument({
+      fileName: "prior-year-tb-2025.csv",
+      declaredExtension: ".csv",
+      textSnippet: tbBody,
+    });
+    expect(tb.docType).toBe("Trial Balance");
+    expect(tb.matchedSignals.some((signal) => signal.rule === "content:tb-headers")).toBe(true);
+    const scorp = computeCpaGapReport(
+      [{ label: "prior-year-tb-2025.csv", classification: tb }],
+      { engagementType: "1120-S" },
+    );
+    expect(scorp.received).toContain("Trial Balance");
+    expect(scorp.missing).not.toContain("Trial Balance");
+
+    const opaque: ReadonlyArray<{ fileName: string; snippet: string; docType: string }> = [
+      { fileName: "upload_001.csv", snippet: tbBody, docType: "Trial Balance" },
+      { fileName: "doc2.csv", snippet: "gross_pay,net_pay,fica,federal_tax\n5000,3800,380,400\n", docType: "Payroll Register" },
+      { fileName: "export.csv", snippet: "date,description,amount,balance\n2026-01-02,Deposit,10,10\n", docType: "Bank Statement" },
+      { fileName: "upload_001.csv", snippet: "vendor,ein,tin\nAcme LLC,12-3456789,12-3456789\n", docType: "1099-NEC" },
+      { fileName: "doc2.csv", snippet: "state,parish,taxable,sales_tax\nLA,Orleans,100,5\n", docType: "Sales Tax Report" },
+    ];
+    for (const row of opaque) {
+      const classified = classifyCpaDocument({
+        fileName: row.fileName,
+        declaredExtension: ".csv",
+        textSnippet: row.snippet,
+      });
+      expect(classified.docType, row.fileName).toBe(row.docType);
+      expect(classified.docType).not.toBe("Unknown");
+      expect(classified.docType).not.toBe("Unclassified");
+    }
+
+    const dir = await makeTempDir();
+    const tbPath = path.join(dir, "prior-year-tb-2025.csv");
+    await fs.writeFile(tbPath, `${tbBody}\n`);
+    const packet = await intakeCpaFile(tbPath, { decode: true });
+    expect(packet.classification.docType).toBe("Trial Balance");
+    expect(packet.route.tool).not.toBeNull();
+    expect(packet.route.argv.join(" ")).toContain("migrate import");
+    expect(packet.route.command).not.toContain("--input");
+  });
+
   it("resolves entity-type aliases and maps classified docs to suite modules", () => {
     expect(resolveEngagementType("1040")).toBe("1040_individual");
     expect(resolveEngagementType("1120-S")).toBe("1120s_scorp");

@@ -27,6 +27,9 @@ and this project adheres to Semantic Versioning.
 
 ### Bug fixes
 
+- CSV Trial Balance files whose account names mention a bank (`Chase Business Checking`, `Wells Fargo Savings`) classify as Trial Balance from header columns, including when `credit` is the last header cell, so 1120-S checklists no longer mark Trial Balance missing.
+- Opaque CSV names such as `upload_001.csv`, `doc2.csv`, and `export.csv` classify from structural headers for trial balance, payroll, 1099/vendor, sales tax, and bank statements.
+- Routing manifests emit real `npx` commands for Sovereign Suite CLIs (`sa migrate import`, `sa intake`, `swp`/`spay`/`sst`/`sef`/`stax`/`sfa`, and extract tools) and no longer emit dead `--input` or `payroll intake` argv.
 - Unknown CLI flags such as `--bogus` and `-Z`, and invalid subcommands, fail closed with a stderr usage error and exit code `2`.
 - Realistic client files such as `chase-checking-jan-2026.csv` and `prior-year-tb-2025.csv` classify from content and no longer leave S-corp packets at 0% completeness on a default 1040 checklist.
 - CSV and other classified non-PDF files no longer fall through to `manual-review` with `tool: null`.

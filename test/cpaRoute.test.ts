@@ -29,11 +29,13 @@ describe("CPA routing manifest and TIN hygiene", () => {
     const w2 = routeFor("W-2.pdf", "pdf", "pdf");
     expect(w2.tool).toBe("sovereign-tax-prep");
     expect(w2.modules).toContain("sovereign-eforms");
-    expect(w2.argv).toEqual(["sovereign-tax-prep", "intake", "--input", w2.autoName]);
+    expect(w2.argv).toEqual(["npx", "sovereign-pdf-extract", "extract", w2.autoName]);
+    expect(w2.command).toBe(w2.argv.join(" "));
     expect(w2.argv.join(" ")).not.toContain(";");
 
     const bank = routeFor("Bank_Statement.pdf", "pdf", "pdf");
     expect(bank.tool).toBe("sovereign-accounting");
+    expect(bank.argv).toEqual(["npx", "sa", "intake", bank.autoName, "--as", "owner"]);
     expect(Array.isArray(bank.argv)).toBe(true);
 
     const xlsx = routeFor("Payroll_Register.xlsx", "xlsx", "ooxml");

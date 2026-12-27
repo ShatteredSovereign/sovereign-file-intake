@@ -66,9 +66,12 @@ describe("CPA CLI commands", () => {
       isTTY: false,
       isCI: true,
     })).toBe(0);
-    const manifest = JSON.parse(routeOut.join("\n")) as { files: Array<{ argv: string[] }> };
-    expect(manifest.files[0]?.argv[0]).toBe("sovereign-tax-prep");
-    expect(manifest.files[1]?.argv[0]).toBe("sovereign-accounting");
+    const manifest = JSON.parse(routeOut.join("\n")) as { files: Array<{ argv: string[]; command: string }> };
+    expect(manifest.files[0]?.argv[0]).toBe("npx");
+    expect(manifest.files[0]?.argv).toContain("sovereign-pdf-extract");
+    expect(manifest.files[1]?.argv).toEqual(["npx", "sa", "intake", expect.any(String), "--as", "owner"]);
+    expect(manifest.files[0]?.command).not.toContain("--input");
+    expect(manifest.files[1]?.command).not.toContain("--input");
   });
 
   it("fails closed on missing paths, unknown engagement types, and bad formats", async () => {
