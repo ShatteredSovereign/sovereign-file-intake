@@ -222,11 +222,11 @@ describe("UI path and workflow helpers", () => {
 
   it("opens only loopback URLs and treats opener failure as non-fatal", async () => {
     expect(await openUiBrowser("http://example.com/")).toBe(false);
-    const linux = await openUiBrowser("http://127.0.0.1:9/", "linux");
-    const darwin = await openUiBrowser("http://127.0.0.1:9/", "darwin");
-    const win = await openUiBrowser("http://127.0.0.1:9/", "win32");
-    expect(typeof linux).toBe("boolean");
-    expect(typeof darwin).toBe("boolean");
-    expect(typeof win).toBe("boolean");
+    const fake = { cmd: process.execPath, args: ["-e", ""] };
+    expect(await openUiBrowser("http://127.0.0.1:9/", { platform: "linux", skipLaunch: true })).toBe(true);
+    expect(await openUiBrowser("http://127.0.0.1:9/", { platform: "darwin", skipLaunch: true })).toBe(true);
+    expect(await openUiBrowser("http://127.0.0.1:9/", { platform: "win32", skipLaunch: true })).toBe(true);
+    expect(await openUiBrowser("http://127.0.0.1:9/", { opener: fake })).toBe(true);
+    expect(await openUiBrowser("http://127.0.0.1:9/", { opener: { cmd: "sfi-missing-opener", args: [] } })).toBe(false);
   });
 });

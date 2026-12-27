@@ -51,8 +51,12 @@ export function parseUiCliArgs(args: readonly string[]): UiFlags {
   return flags;
 }
 
+function runningInCi(): boolean {
+  return process.env.CI === "true" || process.env.CI === "1";
+}
+
 function shouldOpenBrowser(flags: UiFlags, io: CliIo): boolean {
-  if (flags.noOpen || io.isCI || !io.isTTY) return false;
+  if (flags.noOpen || io.isCI || !io.isTTY || runningInCi()) return false;
   return true;
 }
 
