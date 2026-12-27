@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 import { catalogDocType } from "./cpaDocCatalog.js";
+import { resolveEngagementType } from "./cpaEngage.js";
 import type { CpaClassification, CpaDocType, CpaGapReport } from "./cpaTypes.js";
 
 const PERCENT_SCALE = 100;
@@ -12,6 +13,7 @@ const FORBIDDEN_KEYS: ReadonlySet<string> = new Set(["__proto__", "constructor",
 const CHECKLISTS: ReadonlyMap<string, readonly CpaDocType[]> = new Map([
   ["1040_individual", ["W-2", "1099-NEC", "1099-INT", "1099-DIV", "1099-B", "1099-R", "1099-MISC", "1098", "Prior-Year 1040"]],
   ["1120s_scorp", ["Prior-Year 1120-S", "Schedule K-1 (1120-S)", "Bank Statement", "Payroll Register", "Trial Balance", "Fixed Asset Schedule"]],
+  ["1120_ccorp", ["Prior-Year 1120", "Bank Statement", "Payroll Register", "Trial Balance", "Fixed Asset Schedule"]],
   ["1065_partnership", ["Prior-Year 1065", "Schedule K-1 (1065)", "Bank Statement", "Payroll Register", "Trial Balance", "Fixed Asset Schedule"]],
   ["small_business_bookkeeping", ["Bank Statement", "Payroll Register", "Trial Balance", "Fixed Asset Schedule"]],
   ["audit_review_compilation", ["Trial Balance", "Bank Statement", "Fixed Asset Schedule", "Payroll Register", "Prior-Year 1040"]],
@@ -32,7 +34,8 @@ export interface CpaGapOptions {
 
 /** Return the built-in required document types for an engagement, or null. */
 export function getEngagementChecklist(engagementType: string): readonly CpaDocType[] | null {
-  return CHECKLISTS.get(engagementType) ?? null;
+  const resolved = resolveEngagementType(engagementType) ?? engagementType;
+  return CHECKLISTS.get(resolved) ?? null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -96,7 +99,8 @@ function completionPercent(requiredCount: number, missingCount: number): number 
  * Compare classified files against a built-in, custom, or prior-year checklist.
  */
 export function computeCpaGapReport(files: readonly CpaGapFile[], options: CpaGapOptions): CpaGapReport {
-  const required = options.required ?? getEngagementChecklist(options.engagementType) ?? [];
+  const engagementType = resolveEngagementType(options.engagementType) ?? options.engagementType;
+  const required = options.required ?? getEngagementChecklist(engagementType) ?? [];
   const counts = countByType(files);
   const received: CpaDocType[] = [];
   const missing: CpaDocType[] = [];
@@ -106,7 +110,7 @@ export function computeCpaGapReport(files: readonly CpaGapFile[], options: CpaGa
   }
   const extras = collectExtrasAndDuplicates(files, required, counts);
   return {
-    engagementType: options.engagementType,
+    engagementType,
     taxYear: options.taxYear ?? null,
     received,
     missing,

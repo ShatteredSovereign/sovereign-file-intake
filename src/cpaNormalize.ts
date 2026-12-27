@@ -7,7 +7,7 @@
 /** Maximum filename characters scanned by the classifier. */
 export const MAX_CPA_NAME_CHARS = 512;
 /** Maximum text-snippet characters scanned by the classifier. */
-export const MAX_CPA_SNIPPET_CHARS = 8192;
+export const MAX_CPA_SNIPPET_CHARS = 65_536;
 /** Inclusive lower bound for detected tax years. */
 export const MIN_TAX_YEAR = 1990;
 /** Inclusive upper bound for detected tax years. */

@@ -78,6 +78,7 @@ sovereign-file-intake feedback --bug --title "Unexpected route" --summary "..."
 # Classify a CPA engagement packet, list missing docs, and emit a routing manifest
 sovereign-file-intake classify ./uploads/* --json
 sovereign-file-intake gaps --engagement 1040_individual ./uploads/* --format markdown
+sovereign-file-intake gaps --entity-type 1120-S ./uploads/* --format markdown
 sovereign-file-intake route ./uploads/* --json
 
 # Hardened loopback CPA intake UI (127.0.0.1 only)
@@ -124,17 +125,17 @@ const profile = await readEntityProfile("./engagement/entity-profile.json");
 
 `sfi ui` starts a local HTTP server bound strictly to `127.0.0.1`. The default `--port 0` asks the OS for an ephemeral port. `--no-open` skips the browser for headless runs. Each process mints a session token and a CSRF token. API calls require the session token; mutating requests also require the CSRF header plus loopback `Host`/`Origin` checks. `POST /api/shutdown` stops the server cleanly.
 
-The UI loads shared `entity-profile.json`, scans a client folder with the same path confinement as the CLI, shows CPA classifications, missing-document checklists, and TIN hygiene warnings, and can write a client intake packet to a safe output directory. EIN/TIN values display as last-4 masks (`**-***1234`) and state account numbers display as `****` plus the last 4. Raw identifiers never appear in logs, API responses, packet exports, or the browser.
+The UI loads shared `entity-profile.json`, scans a client folder with the same path confinement as the CLI, and accepts drag-and-drop or multi-file picker uploads into the active intake workspace. Uploaded files are classified immediately. The review table shows detected type, confidence, routed Sovereign Suite module, missing-document checklists, and TIN hygiene warnings, and the UI can write a client intake packet to a safe output directory. EIN/TIN values display as last-4 masks (`**-***1234`) and state account numbers display as `****` plus the last 4. Raw identifiers never appear in logs, API responses, packet exports, or the browser.
 
 The License & Updates panel shows Community / Free or the activated tier, seats, and updates-until date. Paste a `SOV1` key and click Activate Offline. Verification uses the embedded Infinite Systems LLC public key unless `--public-key-file` or `SOVEREIGN_LICENSE_PUBLIC_KEY` is set. The panel never phones home.
 
 ## CPA Engagement Intake
 
-`classify`, `gaps`, and `route` sit on top of magic-byte inspection. The classifier uses deterministic filename, extension, and bounded header/snippet cues. It returns `docType`, `taxYear`, `confidence` (`0..1`), and `matchedSignals` so a CPA can audit the decision.
+`classify`, `gaps`, and `route` sit on top of magic-byte inspection. The classifier uses deterministic filename aliases, extension, bounded header/snippet cues, and CSV/JSON/Excel/PDF content signatures. It returns `docType`, `taxYear`, `confidence` (`0..1`), and `matchedSignals` so a CPA can audit the decision.
 
-These heuristics cover clearly named files and uncompressed header text such as `Wage and Tax Statement` or `Form 1099-NEC`. They do **not** replace full PDF content extraction (`sovereign-pdf-extract` / `sovereign-pdf-to-xlsx`) or human CPA review. Image-only scans, ambiguous names (`1099.pdf`, `k1.pdf`), encrypted PDFs, and low-confidence results fail closed to `Unknown` / `Unclassified` or `manual-review`.
+These heuristics cover clearly named files, CSV headers such as `date,description,amount,balance`, and uncompressed header text such as `Wage and Tax Statement` or `Form 1099-NEC`. They do **not** replace full PDF content extraction (`sovereign-pdf-extract` / `sovereign-pdf-to-xlsx`) or human CPA review. Image-only scans, ambiguous names (`1099.pdf`, `k1.pdf`), encrypted PDFs, and low-confidence results fail closed to `Unknown` / `Unclassified` or `manual-review`.
 
-Built-in checklists: `1040_individual`, `1120s_scorp`, `1065_partnership`, `small_business_bookkeeping`, `audit_review_compilation`. `--prior` or `--checklist` accepts a JSON array or `{ "received": [...] }` / `{ "required": [...] }` payload for prior-year carryforward.
+Built-in checklists: `1040` / `1040_individual`, `1120-S` / `1120s_scorp`, `1065` / `1065_partnership`, `1120` / `1120_ccorp`, `bookkeeping` / `small_business_bookkeeping`, `audit_review_compilation`. `--prior` or `--checklist` accepts a JSON array or `{ "received": [...] }` / `{ "required": [...] }` payload for prior-year carryforward. `--entity-type` is accepted as an alias of `--engagement`.
 
 Filenames that embed SSNs, EINs, or ITINs emit hygiene reason `FM-003`. Outputs redact the identifier to `REDACTED` and never echo the raw 9-digit value.
 

@@ -13,7 +13,11 @@ export const HTTP_NOT_FOUND = 404;
 export const HTTP_METHOD_NOT_ALLOWED = 405;
 export const HTTP_TOO_LARGE = 413;
 export const HTTP_INTERNAL_ERROR = 500;
-const MAX_BODY_BYTES = 65_536;
+const KIB = 1024;
+const MIB = KIB * KIB;
+const MAX_BODY_BYTES = 64 * KIB;
+/** Upload JSON bodies may carry base64 file payloads for the loopback UI. */
+export const MAX_UPLOAD_BODY_BYTES = 16 * MIB;
 
 /** Strict browser security headers applied to every UI response. */
 export const UI_SECURITY_HEADERS: Readonly<Record<string, string>> = {
@@ -82,9 +86,9 @@ function finishBody(state: BodyState, resolve: (result: UiBodyResult) => void, r
   resolve(result);
 }
 
-function takeChunk(state: BodyState, chunk: Buffer, finish: (result: UiBodyResult) => void): void {
+function takeChunk(state: BodyState, chunk: Buffer, finish: (result: UiBodyResult) => void, maxBytes: number): void {
   state.total += chunk.byteLength;
-  if (state.total > MAX_BODY_BYTES) finish({ ok: false, status: HTTP_TOO_LARGE, error: "Request body exceeds size cap." });
+  if (state.total > maxBytes) finish({ ok: false, status: HTTP_TOO_LARGE, error: "Request body exceeds size cap." });
   else if (!state.settled) state.chunks.push(chunk);
 }
 
@@ -95,14 +99,15 @@ function parsedBody(chunks: readonly Buffer[]): UiBodyResult {
 }
 
 /** Read a bounded JSON object body. */
-export function readJsonBody(req: IncomingMessage): Promise<UiBodyResult> {
+export function readJsonBody(req: IncomingMessage, maxBytes = MAX_BODY_BYTES): Promise<UiBodyResult> {
+  const cap = Number.isFinite(maxBytes) && maxBytes > 0 ? maxBytes : MAX_BODY_BYTES;
   return new Promise((resolve) => {
     const state: BodyState = { chunks: [], total: 0, settled: false };
     const finish = (result: UiBodyResult): void => {
       finishBody(state, resolve, result);
     };
     req.on("data", (chunk: Buffer) => {
-      takeChunk(state, chunk, finish);
+      takeChunk(state, chunk, finish, cap);
     });
     req.on("end", () => {
       finish(parsedBody(state.chunks));

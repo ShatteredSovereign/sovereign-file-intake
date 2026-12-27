@@ -20,10 +20,16 @@ export type CpaDocType =
   | "Bank Statement"
   | "Prior-Year 1040"
   | "Prior-Year 1120-S"
+  | "Prior-Year 1120"
   | "Prior-Year 1065"
   | "Payroll Register"
   | "Trial Balance"
   | "Fixed Asset Schedule"
+  | "Sales Tax Report"
+  | "Exemption Certificate"
+  | "Form 941"
+  | "Form 940"
+  | "Invoice"
   | "Unknown"
   | "Unclassified";
 
@@ -31,6 +37,7 @@ export type CpaDocType =
 export type CpaEngagementType =
   | "1040_individual"
   | "1120s_scorp"
+  | "1120_ccorp"
   | "1065_partnership"
   | "small_business_bookkeeping"
   | "audit_review_compilation";
@@ -40,7 +47,14 @@ export type CpaRouteTool =
   | "sovereign-pdf-extract"
   | "sovereign-pdf-to-xlsx"
   | "sovereign-ooxml-text-extract"
-  | "sovereign-legacy-office-extract";
+  | "sovereign-legacy-office-extract"
+  | "sovereign-accounting"
+  | "sovereign-workpapers"
+  | "sovereign-payroll"
+  | "sovereign-tax-prep"
+  | "sovereign-eforms"
+  | "sovereign-sales-tax"
+  | "sovereign-fixed-assets";
 
 /** Routing disposition for one engagement file. */
 export type CpaRouteAction = "extract" | "quarantine" | "manual-review";
@@ -52,7 +66,7 @@ export type CpaReportFormat = "markdown" | "json" | "csv";
 export interface CpaMatchedSignal {
   readonly rule: string;
   readonly weight: number;
-  readonly source: "filename" | "extension" | "snippet";
+  readonly source: "filename" | "extension" | "snippet" | "content";
 }
 
 /** Inputs accepted by the deterministic CPA document classifier. */
@@ -98,6 +112,7 @@ export interface CpaRouteEntry {
   readonly taxYear: number | null;
   readonly action: CpaRouteAction;
   readonly tool: CpaRouteTool | null;
+  readonly modules: readonly CpaRouteTool[];
   readonly argv: readonly string[];
   readonly reason: string;
 }

@@ -38,7 +38,7 @@ export function renderHelp(interactive: boolean): string {
     "Usage:",
     "  sovereign-file-intake inspect <path...> [--json] [--max-bytes <n>] [--decode] [--fail-on-mismatch] [--root <dir>]",
     "  sovereign-file-intake classify <path...> [--json] [--decode] [--root <dir>]",
-    "  sovereign-file-intake gaps --engagement <type> <path...> [--format markdown|json|csv] [--prior <json>] [--checklist <json>] [--root <dir>]",
+    "  sovereign-file-intake gaps --engagement <type> <path...> [--entity-type <type>] [--format markdown|json|csv] [--prior <json>] [--checklist <json>] [--root <dir>]",
     "  sovereign-file-intake route <path...> [--json] [--root <dir>]",
     "  sovereign-file-intake ui [--port <n>] [--no-open]",
     "  sovereign-file-intake license status|activate|deactivate [--json] [--dir <path>] [--key <SOV1>] [--file <path>] [--license-file <path>] [--stdin] [--public-key-file <path>]",

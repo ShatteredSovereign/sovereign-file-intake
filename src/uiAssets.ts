@@ -49,15 +49,21 @@ ${LICENSE_PANEL_HTML}
         <div>
           <label for="engagement">Engagement checklist</label>
           <select id="engagement">
-            ${option("1040_individual", "1040 individual")}
-            ${option("1120s_scorp", "1120-S S corporation")}
-            ${option("1065_partnership", "1065 partnership")}
-            ${option("small_business_bookkeeping", "Small business bookkeeping")}
+            ${option("1040", "1040 individual")}
+            ${option("1120-S", "1120-S S corporation")}
+            ${option("1065", "1065 partnership")}
+            ${option("1120", "1120 C corporation")}
+            ${option("bookkeeping", "Bookkeeping")}
             ${option("audit_review_compilation", "Audit / review / compilation")}
           </select>
         </div>
       </div>
       <button type="button" id="scan-btn">Scan folder</button>
+      <div id="dropzone" class="dropzone" tabindex="0">
+        <p>Drag and drop bank statements, trial balances, W-2/1099, payroll, or sales-tax files here.</p>
+        <label for="file-picker">Or choose files</label>
+        <input id="file-picker" type="file" multiple>
+      </div>
       <div id="scan-view"></div>
     </section>
     <section class="card">
@@ -125,6 +131,14 @@ th, td { text-align: left; padding: 0.4rem 0.35rem; border-bottom: 1px solid var
 .warn { color: var(--warn); }
 .bad { color: var(--bad); }
 .row { display: grid; gap: 0.75rem; grid-template-columns: 1fr 1fr; }
+.dropzone {
+  margin-top: 0.9rem;
+  padding: 1rem;
+  border: 2px dashed var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+.dropzone.active { border-color: var(--accent); background: #eef6f1; }
 @media (max-width: 720px) { .row { grid-template-columns: 1fr; } }
 `;
 
@@ -210,7 +224,7 @@ export const UI_CLIENT_JS = `(function () {
     }
     var table = document.createElement("table");
     var head = document.createElement("tr");
-    ["File", "Type", "Year", "Hygiene"].forEach(function (label) {
+    ["File", "Type", "Confidence", "Module", "Year", "Hygiene"].forEach(function (label) {
       var th = document.createElement("th");
       th.textContent = label;
       head.appendChild(th);
@@ -220,6 +234,8 @@ export const UI_CLIENT_JS = `(function () {
       var tr = document.createElement("tr");
       tr.appendChild(cell(file.sourceName));
       tr.appendChild(cell(file.docType));
+      tr.appendChild(cell((Number(file.confidence) * 100).toFixed(0) + "%"));
+      tr.appendChild(cell(file.routeTool || file.routeAction || "manual-review"));
       tr.appendChild(cell(file.taxYear === null ? "unknown" : String(file.taxYear)));
       tr.appendChild(cell(file.hygieneDetected ? file.hygieneReason : "ok"));
       table.appendChild(tr);
@@ -241,12 +257,60 @@ ${LICENSE_CLIENT_JS}
       renderProfile(out.data.profile);
     });
   });
-  el("scan-btn").addEventListener("click", function () {
+  function scanFolder() {
     api("/api/scan", { folder: el("folder-path").value, engagement: el("engagement").value }).then(function (out) {
       if (!out.ok) { setText("scan-view", out.data.error || "Scan failed", "bad"); return; }
       renderScan(out.data);
     });
+  }
+  function fileToBase64(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        var result = String(reader.result || "");
+        var comma = result.indexOf(",");
+        resolve({ name: file.name, contentBase64: comma >= 0 ? result.slice(comma + 1) : result });
+      };
+      reader.onerror = function () { reject(new Error("read failed")); };
+      reader.readAsDataURL(file);
+    });
+  }
+  function uploadFiles(fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    if (!files.length) return;
+    Promise.all(files.map(fileToBase64)).then(function (payload) {
+      return api("/api/upload", {
+        folder: el("folder-path").value,
+        engagement: el("engagement").value,
+        files: payload
+      });
+    }).then(function (out) {
+      if (!out.ok) { setText("scan-view", out.data.error || "Upload failed", "bad"); return; }
+      if (out.data.folder) el("folder-path").value = out.data.folder;
+      renderScan(out.data);
+    }).catch(function () { setText("scan-view", "Upload failed", "bad"); });
+  }
+  el("scan-btn").addEventListener("click", scanFolder);
+  el("engagement").addEventListener("change", function () {
+    if (el("folder-path").value) scanFolder();
   });
+  el("file-picker").addEventListener("change", function (event) {
+    uploadFiles(event.target.files);
+  });
+  (function bindDropzone() {
+    var zone = el("dropzone");
+    if (!zone) return;
+    zone.addEventListener("dragover", function (event) {
+      event.preventDefault();
+      zone.classList.add("active");
+    });
+    zone.addEventListener("dragleave", function () { zone.classList.remove("active"); });
+    zone.addEventListener("drop", function (event) {
+      event.preventDefault();
+      zone.classList.remove("active");
+      uploadFiles(event.dataTransfer && event.dataTransfer.files);
+    });
+  })();
   el("packet-btn").addEventListener("click", function () {
     api("/api/packet", {
       folder: el("folder-path").value,

@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 import { computeCpaGapReport, getEngagementChecklist } from "./cpaChecklist.js";
+import { resolveEngagementType } from "./cpaEngage.js";
 import { intakeCpaFiles } from "./cpaPacket.js";
 import { expandIntakePaths } from "./intakeScan.js";
 import type { CpaGapReport, CpaPacketFile } from "./cpaTypes.js";
@@ -24,6 +25,9 @@ export interface UiScanFile {
   readonly redactedFileName: string;
   readonly intakeRoute: string;
   readonly reviewFlags: readonly string[];
+  readonly routeAction: string;
+  readonly routeTool: string | null;
+  readonly routeModules: readonly string[];
 }
 
 /** Folder scan result for CPA review. */
@@ -52,6 +56,9 @@ function toUiFile(file: CpaPacketFile): UiScanFile {
     redactedFileName: file.hygiene.redactedFileName,
     intakeRoute: file.intakeRoute,
     reviewFlags: file.reviewFlags,
+    routeAction: file.route.action,
+    routeTool: file.route.tool,
+    routeModules: file.route.modules,
   };
 }
 
@@ -65,7 +72,8 @@ function hygieneWarnings(files: readonly CpaPacketFile[]): string[] {
 }
 
 function resolveEngagement(raw: string): string {
-  return raw.trim() === "" ? DEFAULT_ENGAGEMENT : raw.trim();
+  if (raw.trim() === "") return DEFAULT_ENGAGEMENT;
+  return resolveEngagementType(raw) ?? raw.trim();
 }
 
 async function classifyFolder(realPath: string): Promise<CpaPacketFile[]> {

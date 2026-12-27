@@ -3,6 +3,8 @@
  *
  * @packageDocumentation
  */
+import { detectCpaContentHits } from "./cpaContent.js";
+import type { CpaContentHit } from "./cpaContent.js";
 import { CPA_DOC_SPECS } from "./cpaDocCatalog.js";
 import type { CpaDocSpec } from "./cpaDocCatalog.js";
 import {
@@ -30,6 +32,7 @@ interface PreparedInput {
   readonly snippet: string;
   readonly extension: string;
   readonly taxYear: number | null;
+  readonly contentHits: readonly CpaContentHit[];
 }
 
 interface ScoredType {
@@ -48,7 +51,14 @@ function prepareInput(input: CpaClassifyInput): PreparedInput {
   const snippet = normalizeCpaText(input.textSnippet ?? "", MAX_CPA_SNIPPET_CHARS);
   const year = detectTaxYear(spacedName) ?? detectTaxYear(snippet);
   const extension = (input.declaredExtension ?? "").toLowerCase();
-  return { compactName: compactCpaText(spacedName), spacedName, snippet, extension, taxYear: year };
+  return {
+    compactName: compactCpaText(spacedName),
+    spacedName,
+    snippet,
+    extension,
+    taxYear: year,
+    contentHits: detectCpaContentHits(snippet),
+  };
 }
 
 function pushSignal(signals: CpaMatchedSignal[], signal: CpaMatchedSignal): number {
@@ -58,6 +68,15 @@ function pushSignal(signals: CpaMatchedSignal[], signal: CpaMatchedSignal): numb
 
 function hasK1Cue(prepared: PreparedInput): boolean {
   return prepared.compactName.includes(AMBIGUOUS_K1) || prepared.snippet.includes("k-1") || prepared.snippet.includes("schedule k-1");
+}
+
+function hasSCorpCue(prepared: PreparedInput): boolean {
+  return prepared.compactName.includes("1120s") || prepared.snippet.includes("1120-s") || prepared.snippet.includes("1120s");
+}
+
+function blockedReturnType(spec: CpaDocSpec, prepared: PreparedInput): boolean {
+  if (hasK1Cue(prepared) && (spec.docType === "Prior-Year 1065" || spec.docType === "Prior-Year 1120-S")) return true;
+  return hasSCorpCue(prepared) && spec.docType === "Prior-Year 1120";
 }
 
 function filenameNeedleHit(spec: CpaDocSpec, prepared: PreparedInput): string | null {
@@ -71,18 +90,14 @@ function filenameNeedleHit(spec: CpaDocSpec, prepared: PreparedInput): string | 
 }
 
 function scoreFilename(spec: CpaDocSpec, prepared: PreparedInput, signals: CpaMatchedSignal[]): number {
-  if (hasK1Cue(prepared) && (spec.docType === "Prior-Year 1065" || spec.docType === "Prior-Year 1120-S")) {
-    return 0;
-  }
+  if (blockedReturnType(spec, prepared)) return 0;
   const needle = filenameNeedleHit(spec, prepared);
   if (needle === null) return 0;
   return pushSignal(signals, { rule: `filename:${needle}`, weight: FILENAME_WEIGHT, source: "filename" });
 }
 
 function scoreSnippet(spec: CpaDocSpec, prepared: PreparedInput, signals: CpaMatchedSignal[]): number {
-  if (hasK1Cue(prepared) && (spec.docType === "Prior-Year 1065" || spec.docType === "Prior-Year 1120-S")) {
-    return 0;
-  }
+  if (blockedReturnType(spec, prepared)) return 0;
   for (const needle of spec.snippetNeedles) {
     if (containsBoundedNeedle(prepared.snippet, needle) || prepared.snippet.includes(needle)) {
       return pushSignal(signals, { rule: `snippet:${needle}`, weight: SNIPPET_WEIGHT, source: "snippet" });
@@ -91,8 +106,14 @@ function scoreSnippet(spec: CpaDocSpec, prepared: PreparedInput, signals: CpaMat
   return 0;
 }
 
+function scoreContent(spec: CpaDocSpec, prepared: PreparedInput, signals: CpaMatchedSignal[]): number {
+  const hit = prepared.contentHits.find((row) => row.docType === spec.docType);
+  if (hit === undefined) return 0;
+  return pushSignal(signals, { rule: hit.rule, weight: hit.weight, source: "content" });
+}
+
 function scoreExtension(spec: CpaDocSpec, prepared: PreparedInput, signals: CpaMatchedSignal[]): number {
-  const tabularExt = prepared.extension === ".pdf" || prepared.extension === ".xlsx" || prepared.extension === ".csv";
+  const tabularExt = prepared.extension === ".pdf" || prepared.extension === ".xlsx" || prepared.extension === ".csv" || prepared.extension === ".json";
   if (spec.routeKind === "tabular" && tabularExt) {
     return pushSignal(signals, { rule: `extension:${prepared.extension}`, weight: EXTENSION_WEIGHT, source: "extension" });
   }
@@ -106,6 +127,7 @@ function scoreSpec(spec: CpaDocSpec, prepared: PreparedInput): ScoredType {
   const signals: CpaMatchedSignal[] = [];
   let score = scoreFilename(spec, prepared, signals);
   score += scoreSnippet(spec, prepared, signals);
+  score += scoreContent(spec, prepared, signals);
   if (score > 0) score += scoreExtension(spec, prepared, signals);
   return { docType: spec.docType, score: boundConfidence(score), signals };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { classifyCpaDocument } from "../src/cpaClassify.js";
-import { CPA_DOC_SPECS } from "../src/cpaDocCatalog.js";
+import { CPA_DOC_SPECS, isTabularCpaDoc } from "../src/cpaDocCatalog.js";
 import { buildCpaAutoName, sanitizeCpaDisplayName } from "../src/cpaFileName.js";
 import { renderCpaGapReport } from "../src/cpaReports.js";
 import { computeCpaGapReport } from "../src/cpaChecklist.js";
@@ -24,11 +24,20 @@ const TYPE_FIXTURES: ReadonlyArray<{ fileName: string; snippet?: string; docType
   { fileName: "Payroll_Register_Q4.xlsx", docType: "Payroll Register" },
   { fileName: "Trial_Balance_2025.csv", docType: "Trial Balance" },
   { fileName: "Fixed_Asset_Schedule.pdf", docType: "Fixed Asset Schedule" },
+  { fileName: "Prior_Year_1120.pdf", docType: "Prior-Year 1120" },
+  { fileName: "Sales_Tax_Report_Q1.pdf", docType: "Sales Tax Report" },
+  { fileName: "Exemption_Certificate.pdf", docType: "Exemption Certificate" },
+  { fileName: "Form_941_Q1.pdf", docType: "Form 941" },
+  { fileName: "Form_940.pdf", docType: "Form 940" },
+  { fileName: "Vendor_Invoice_1001.pdf", docType: "Invoice" },
 ];
 
 describe("CPA deterministic classifier", () => {
   it("classifies every catalog document type from filename cues", () => {
     expect(CPA_DOC_SPECS).toHaveLength(TYPE_FIXTURES.length);
+    expect(isTabularCpaDoc("Bank Statement")).toBe(true);
+    expect(isTabularCpaDoc("W-2")).toBe(false);
+    expect(isTabularCpaDoc("Unclassified")).toBe(false);
     for (const fixture of TYPE_FIXTURES) {
       const result = classifyCpaDocument({ fileName: fixture.fileName, declaredExtension: ".pdf" });
       expect(result.docType, fixture.fileName).toBe(fixture.docType);
