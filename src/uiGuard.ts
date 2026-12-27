@@ -5,7 +5,7 @@
  */
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { HTTP_FORBIDDEN, HTTP_UNAUTHORIZED, sendJson } from "./uiHttp.js";
+import { HTTP_FORBIDDEN, HTTP_UNAUTHORIZED, sendJson, sendRedirect } from "./uiHttp.js";
 import { isAllowedHostHeader, isAllowedOriginHeader } from "./uiLoopback.js";
 
 const TOKEN_BYTES = 32;
@@ -62,13 +62,13 @@ function queryToken(url: URL): string | undefined {
   return token === null || token.length === 0 ? undefined : token;
 }
 
-/** Collect a presented session token from header, cookie, or query. */
+/** Collect a presented session token from query, header, or cookie. Query wins so a fresh `?token=` can replace a stale cookie. */
 export function presentedSessionToken(req: IncomingMessage, url: URL): string | undefined {
+  const query = queryToken(url);
+  if (query !== undefined) return query;
   const header = headerString(req.headers["x-sfi-session"]) ?? bearerToken(req);
   if (header !== undefined) return header;
-  const cookie = cookieValue(headerString(req.headers.cookie), SESSION_COOKIE);
-  if (cookie !== undefined) return cookie;
-  return queryToken(url);
+  return cookieValue(headerString(req.headers.cookie), SESSION_COOKIE);
 }
 
 function bearerToken(req: IncomingMessage): string | undefined {
@@ -90,6 +90,28 @@ function reject(res: ServerResponse, status: number, error: string): false {
 /** Cookie header that stores the session token for same-origin browser calls. */
 export function sessionCookieHeader(sessionToken: string): string {
   return `${SESSION_COOKIE}=${sessionToken}; HttpOnly; SameSite=Strict; Path=/`;
+}
+
+function isGetMethod(method: string | undefined): boolean {
+  return (method ?? "GET").toUpperCase() === "GET";
+}
+
+function isUiDocumentPath(pathname: string): boolean {
+  return pathname === "/" || pathname === "/index.html";
+}
+
+/**
+ * After a matching `?token=` page GET, overwrite the session cookie and redirect
+ * to the same path without the query so the token is not left in the URL bar.
+ */
+export function bootstrapBrowserSession(check: UiSecurityCheck): boolean {
+  if (!isGetMethod(check.req.method)) return false;
+  if (!isUiDocumentPath(check.url.pathname)) return false;
+  if (!tokensMatch(queryToken(check.url), check.secrets.sessionToken)) return false;
+  sendRedirect(check.res, check.url.pathname, {
+    "Set-Cookie": sessionCookieHeader(check.secrets.sessionToken),
+  });
+  return true;
 }
 
 /** Returns false after writing 401/403 when Host, Origin, session, or CSRF checks fail. */

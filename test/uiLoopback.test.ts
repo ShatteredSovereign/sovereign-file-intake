@@ -10,7 +10,7 @@ import {
   sessionCookieHeader,
   tokensMatch,
 } from "../src/uiGuard.js";
-import { bodyString, readJsonBody, sendJson, sendText } from "../src/uiHttp.js";
+import { bodyString, readJsonBody, sendJson, sendRedirect, sendText } from "../src/uiHttp.js";
 import {
   assertUiBindHost,
   isAllowedHostHeader,
@@ -111,6 +111,10 @@ describe("UI HTTP helpers", () => {
     const text = fakeRes();
     sendText(text.res, 200, { contentType: "text/plain; charset=utf-8", body: "hi" });
     expect(text.body()).toBe("hi");
+    const redirect = fakeRes();
+    sendRedirect(redirect.res, "/", { "Set-Cookie": "sfi_session=abc" });
+    expect(redirect.status()).toBe(302);
+    expect(redirect.headers().Location).toBe("/");
     expect(bodyString({ path: "a" }, "path")).toBe("a");
     expect(bodyString({}, "path")).toBe("");
 
@@ -147,6 +151,9 @@ describe("session token presentation", () => {
     expect(presentedSessionToken(cookie, new URL("http://127.0.0.1/"))).toBe("c".repeat(64));
     const query = new IncomingMessage(new Socket());
     expect(presentedSessionToken(query, new URL(`http://127.0.0.1/?token=${"d".repeat(64)}`))).toBe("d".repeat(64));
+    const staleCookie = new IncomingMessage(new Socket());
+    staleCookie.headers.cookie = `sfi_session=${"e".repeat(64)}`;
+    expect(presentedSessionToken(staleCookie, new URL(`http://127.0.0.1/?token=${"f".repeat(64)}`))).toBe("f".repeat(64));
   });
 
   it("rejects bad host, origin, session, and CSRF", () => {

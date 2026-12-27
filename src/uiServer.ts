@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { enforceUiSecurity, generateUiToken, type UiSecrets } from "./uiGuard.js";
+import { bootstrapBrowserSession, enforceUiSecurity, generateUiToken, type UiSecrets } from "./uiGuard.js";
 import { HTTP_BAD_REQUEST, HTTP_INTERNAL_ERROR, sendJson } from "./uiHttp.js";
 import { assertUiBindHost, loopbackUiUrl, parseUiPort, UI_BIND_HOST, UI_DEFAULT_PORT } from "./uiLoopback.js";
 import { dispatchUiRequest } from "./uiRoutes.js";
@@ -94,7 +94,9 @@ function handleUiRequest(
     sendJson(res, HTTP_BAD_REQUEST, { error: "Invalid request URL." });
     return;
   }
-  if (!enforceUiSecurity({ req, res, port: ctx.port, secrets: ctx.secrets, url })) return;
+  const security = { req, res, port: ctx.port, secrets: ctx.secrets, url };
+  if (!enforceUiSecurity(security)) return;
+  if (bootstrapBrowserSession(security)) return;
   void dispatchUiRequest(req, res, url, ctx).catch(() => {
     if (!res.headersSent) sendJson(res, HTTP_INTERNAL_ERROR, { error: "UI request failed." });
   });

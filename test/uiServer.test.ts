@@ -101,7 +101,11 @@ describe("hardened loopback UI server", () => {
     const server = await withServer();
     const denied = await fetch(new URL("/", server.url));
     expect(denied.status).toBe(401);
-    const home = await fetch(new URL(`/?token=${server.sessionToken}`, server.url));
+    const boot = await fetch(new URL(`/?token=${server.sessionToken}`, server.url), { redirect: "manual" });
+    expect(boot.status).toBe(302);
+    expect(boot.headers.get("location")).toBe("/");
+    const cookie = (boot.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+    const home = await fetch(new URL("/", server.url), { headers: { cookie } });
     expect(home.status).toBe(200);
     expect(home.headers.get("content-security-policy")).toContain("default-src 'self'");
     expect(home.headers.get("x-content-type-options")).toBe("nosniff");
