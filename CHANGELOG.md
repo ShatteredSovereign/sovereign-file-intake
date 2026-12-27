@@ -39,6 +39,10 @@ and this project adheres to Semantic Versioning.
 
 - No statutory rate or form-box changes in this package. CPA intake still classifies W-2, 1099, K-1, 1098, and prior-year 1040 / 1120-S / 1065 packets used in TY2025 and TY2026 engagements.
 
+## [0.3.0] - 2026-12-27
+
+- Clean Alpha release. Includes the Wave 1-3 fresh-buyer fixes: a stale session cookie no longer locks out a fresh ?token= UI link, and trial-balance CSV files are classified and routed correctly.
+
 ## [0.2.0] - 2026-12-24
 
 ### Features

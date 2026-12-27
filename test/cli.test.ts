@@ -197,7 +197,7 @@ describe("runCli & child-process verification", () => {
     );
     const updJson = JSON.parse(updRes.stdout) as { packageName: string; currentVersion: string };
     expect(updJson.packageName).toBe("sovereign-file-intake");
-    expect(updJson.currentVersion).toBe("0.2.0");
+    expect(updJson.currentVersion).toBe("0.3.0");
   });
 });
 
