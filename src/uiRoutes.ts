@@ -19,11 +19,18 @@ import { loadMaskedEntityProfile } from "./uiProfile.js";
 import { buildClientIntakePacket } from "./uiPacket.js";
 import { scanClientFolder } from "./uiScan.js";
 import { sessionCookieHeader, type UiSecrets } from "./uiGuard.js";
+import {
+  handleLicenseDelete,
+  handleLicenseGet,
+  handleLicensePost,
+  type UiLicenseContext,
+} from "./uiLicense.js";
 
 /** Runtime hooks owned by the UI server. */
 export interface UiRouteContext {
   readonly secrets: UiSecrets;
   readonly requestShutdown: () => void;
+  readonly license: UiLicenseContext;
 }
 
 function methodOf(req: IncomingMessage): string {
@@ -97,6 +104,10 @@ function serveStatic(res: ServerResponse, pathname: string, ctx: UiRouteContext)
     sendText(res, HTTP_OK, { contentType: "text/javascript; charset=utf-8", body: UI_CLIENT_JS });
     return true;
   }
+  if (pathname === "/favicon.ico") {
+    sendText(res, HTTP_OK, { contentType: "image/x-icon", body: "" });
+    return true;
+  }
   return false;
 }
 
@@ -104,6 +115,7 @@ async function dispatchPost(req: IncomingMessage, res: ServerResponse, pathname:
   if (pathname === "/api/profile") return handleProfile(req, res);
   if (pathname === "/api/scan") return handleScan(req, res);
   if (pathname === "/api/packet") return handlePacket(req, res);
+  if (pathname === "/api/license") return handleLicensePost(req, res, ctx.license);
   if (pathname === "/api/shutdown") {
     handleShutdown(res, ctx);
     return;
@@ -115,6 +127,18 @@ function dispatchGet(res: ServerResponse, pathname: string, ctx: UiRouteContext)
   if (serveStatic(res, pathname, ctx)) return;
   if (pathname === "/api/session") {
     sendJson(res, HTTP_OK, { ok: true, csrfToken: ctx.secrets.csrfToken });
+    return;
+  }
+  if (pathname === "/api/license") {
+    handleLicenseGet(res, ctx.license);
+    return;
+  }
+  sendJson(res, HTTP_NOT_FOUND, { error: "Not found" });
+}
+
+function dispatchDelete(res: ServerResponse, pathname: string, ctx: UiRouteContext): void {
+  if (pathname === "/api/license") {
+    handleLicenseDelete(res, ctx.license);
     return;
   }
   sendJson(res, HTTP_NOT_FOUND, { error: "Not found" });
@@ -134,6 +158,10 @@ export async function dispatchUiRequest(
   }
   if (method === "POST") {
     await dispatchPost(req, res, url.pathname, ctx);
+    return;
+  }
+  if (method === "DELETE") {
+    dispatchDelete(res, url.pathname, ctx);
     return;
   }
   sendJson(res, HTTP_METHOD_NOT_ALLOWED, { error: "Method not allowed" });

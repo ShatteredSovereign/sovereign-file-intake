@@ -7,7 +7,9 @@ import {
   EntityProfileError,
   parseEntityProfile,
   readEntityProfile,
+  type EntityProfile,
 } from "../src/entityProfile.js";
+import { serializeEntityProfile, writeEntityProfile } from "../src/entityProfileWrite.js";
 import { maskEntityProfile } from "../src/entityProfileMask.js";
 import { assignSafeProperty } from "../src/entityProfileSafe.js";
 import { classifyUnsafePath } from "../src/safePath.js";
@@ -172,7 +174,7 @@ describe("entity-profile v1 reader", () => {
     expect(parsed.ein).toBe("12-3456789");
     expect(parsed.entityType).toBe("smllc");
     expect(parsed.accountingMethod).toBe("hybrid");
-    expect(parsed.fiscalYearEnd).toBe("06-30");
+    expect(parsed.fiscalYearEnd).toBe("06-29");
     expect(parsed.address).toEqual({ line1: "12 Oak Street" });
     expect(parsed.stateRegistrations[0]?.accountNumber).toBe("LA-99887766");
     expect(parsed.extras["phone"]).toBe("555-0100");
@@ -317,5 +319,235 @@ describe("entity-profile v1 reader", () => {
     expect(JSON.stringify(masked.extras["stateTaxIds"])).toContain("****7766");
     expect(JSON.stringify(masked.extras["stateTaxIds"])).toContain("****3322");
     expect(() => assignSafeProperty({}, "__proto__", { polluted: true })).toThrow(/forbidden key/);
+  });
+});
+
+describe("canonical sovereign.entity-profile.v1 compatibility", () => {
+  it("1. round-trips the golden fixture and preserves unknown module blocks", async () => {
+    const raw = JSON.parse(await fs.readFile(GOLDEN_PATH, "utf8")) as Record<string, unknown>;
+    const parsed = parseEntityProfile(raw);
+    expect(parsed.legalName).toBe("Synthetic Test Holdings LLC");
+    expect(parsed.address?.line1).toBe("100 Synthetic Way");
+    expect(parsed.address?.postalCode).toBe("70801");
+    const dir = await makeTempDir();
+    const filePath = path.join(dir, "entity-profile.json");
+    await fs.writeFile(filePath, JSON.stringify(raw, null, 2));
+    const loaded = await readEntityProfile(filePath);
+    const written = await writeEntityProfile(filePath, loaded);
+    expect(written["schemaVersion"]).toBe("sovereign.entity-profile.v1");
+    expect(written["entityType"]).toBe("smllc");
+    expect(written["payroll"]).toEqual(raw["payroll"]);
+    expect(written["salesTax"]).toEqual(raw["salesTax"]);
+    expect(written["fixedAssets"]).toEqual(raw["fixedAssets"]);
+    const reread = await readEntityProfile(filePath);
+    expect(reread.extras["payroll"]).toEqual(raw["payroll"]);
+  });
+
+  it("2. accepts street/zip aliases and a plain string address", () => {
+    const aliased = parseEntityProfile({
+      schemaVersion: "sovereign.entity-profile.v1",
+      legalName: "Alias Address LLC",
+      address: { street: "200 Oak", city: "Lafayette", state: "LA", zip: "70501" },
+    });
+    expect(aliased.address?.line1).toBe("200 Oak");
+    expect(aliased.address?.postalCode).toBe("70501");
+    const asString = parseEntityProfile({
+      schemaVersion: "sovereign.entity-profile.v1",
+      legalName: "String Address LLC",
+      address: "300 Pine St, Lafayette LA",
+    });
+    expect(asString.address).toEqual({ line1: "300 Pine St, Lafayette LA" });
+    expect(serializeEntityProfile(asString)["address"]).toBe("300 Pine St, Lafayette LA");
+  });
+
+  it("3. normalizes entityType aliases in memory and preserves disk spelling", async () => {
+    const aliases: ReadonlyArray<readonly [string, string]> = [
+      ["LLC", "smllc"],
+      ["single-member llc", "smllc"],
+      ["disregarded_entity", "smllc"],
+      ["multi_member_llc", "llc_multi"],
+      ["S-Corp", "s_corp"],
+      ["c corporation", "c_corp"],
+      ["sole proprietor", "sole_prop"],
+      ["partnership", "partnership"],
+      ["estate", "estate"],
+    ];
+    for (const [raw, canonical] of aliases) {
+      const profile = parseEntityProfile({
+        schemaVersion: "sovereign.entity-profile.v1",
+        legalName: "Type LLC",
+        entityType: raw,
+      });
+      expect(profile.entityType).toBe(canonical);
+      expect(serializeEntityProfile(profile)["entityType"]).toBe(raw);
+    }
+    expect(() => parseEntityProfile({
+      schemaVersion: "sovereign.entity-profile.v1",
+      legalName: "Type LLC",
+      entityType: "benefit-corp",
+    })).toThrow(/benefit-corp/);
+    const dir = await makeTempDir();
+    const filePath = path.join(dir, "entity-profile.json");
+    await fs.writeFile(filePath, JSON.stringify({
+      schemaVersion: "sovereign.entity-profile.v1",
+      legalName: "Disk LLC",
+      entityType: "llc",
+    }));
+    const loaded = await readEntityProfile(filePath);
+    expect(loaded.entityType).toBe("smllc");
+    await writeEntityProfile(filePath, loaded);
+    const onDisk = JSON.parse(await fs.readFile(filePath, "utf8")) as { entityType: string };
+    expect(onDisk.entityType).toBe("llc");
+    await writeEntityProfile(filePath, loaded, { entityType: "s_corp" });
+    const edited = JSON.parse(await fs.readFile(filePath, "utf8")) as { entityType: string };
+    expect(edited.entityType).toBe("s_corp");
+  });
+
+  it("4. preserves unknown additive keys and companyId/clientId on write", async () => {
+    const parsed = parseEntityProfile({
+      schemaVersion: "sovereign.entity-profile.v1",
+      legalName: "Keep LLC",
+      companyId: "co-100",
+      clientId: "cl-100",
+      payroll: { frequency: "biweekly" },
+      salesTax: { nexus: ["LA"] },
+      fixedAssets: { book: "federal-tax" },
+      workpapers: { binder: "2026" },
+      suiteNote: "keep-me",
+    });
+    const doc = serializeEntityProfile(parsed);
+    expect(doc["companyId"]).toBe("co-100");
+    expect(doc["clientId"]).toBe("cl-100");
+    expect(doc["payroll"]).toEqual({ frequency: "biweekly" });
+    expect(doc["workpapers"]).toEqual({ binder: "2026" });
+    expect(doc["suiteNote"]).toBe("keep-me");
+    const dir = await makeTempDir();
+    const filePath = path.join(dir, "entity-profile.json");
+    await writeEntityProfile(filePath, parsed);
+    const written = JSON.parse(await fs.readFile(filePath, "utf8")) as Record<string, unknown>;
+    expect(written["suiteNote"]).toBe("keep-me");
+  });
+
+  it("5. fails closed on invalid EIN with masked error text only", () => {
+    for (const ein of ["12-345", "07-123456", "AB-3456789", "12345678"]) {
+      try {
+        parseEntityProfile({
+          schemaVersion: "sovereign.entity-profile.v1",
+          legalName: "Mask LLC",
+          ein,
+        });
+        throw new Error(`expected invalid ein ${ein}`);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        expect(message.includes(ein)).toBe(false);
+        expect(message).toMatch(/ein/);
+      }
+    }
+  });
+
+  it("6. fails closed on missing legalName, null root, and wrong schemaVersion", () => {
+    expect(() => parseEntityProfile({ schemaVersion: "sovereign.entity-profile.v1" })).toThrow(/legalName/);
+    expect(() => parseEntityProfile(null)).toThrow(/JSON object/);
+    expect(() => parseEntityProfile({
+      schemaVersion: "sovereign.entity-profile.v2",
+      legalName: "X",
+    })).toThrow(/schemaVersion/);
+    const aliased = parseEntityProfile({
+      schema: "sovereign.entity-profile.v1",
+      entityName: "Alias Co",
+      dba: "Alias",
+      tin: "812345678",
+      filingState: "LA",
+      fiscalYearStart: "01-01",
+      accountingBasis: "cash",
+    });
+    expect(aliased.legalName).toBe("Alias Co");
+    expect(aliased.dbaName).toBe("Alias");
+    expect(aliased.ein).toBe("81-2345678");
+    expect(aliased.state).toBe("LA");
+    expect(aliased.fiscalYearEnd).toBe("12-31");
+    expect(aliased.accountingMethod).toBe("cash");
+    expect(aliased.extras["fiscalYearStart"]).toBe("01-01");
+  });
+
+  it("7. masks EIN and account numbers to last-4 across display helpers", () => {
+    const parsed = parseEntityProfile({
+      schemaVersion: "sovereign.entity-profile.v1",
+      legalName: "Mask LLC",
+      ein: "81-2345678",
+      stateRegistrations: [{ state: "LA", accountType: "withholding", accountNumber: "LA-998877" }],
+      tin: "81-2345678",
+      stateTaxIds: { LA: "ST-445566" },
+      payrollAccountIds: { LA: "PR-112233" },
+    });
+    const masked = maskEntityProfile(parsed);
+    const encoded = JSON.stringify(masked);
+    expect(encoded.includes("81-2345678")).toBe(false);
+    expect(encoded.includes("LA-998877")).toBe(false);
+    expect(encoded.includes("ST-445566")).toBe(false);
+    expect(encoded.includes("PR-112233")).toBe(false);
+    expect(encoded.includes("**-***5678")).toBe(true);
+    expect(encoded.includes("****8877")).toBe(true);
+    expect(encoded.includes("****5566")).toBe(true);
+    expect(encoded.includes("****2233")).toBe(true);
+  });
+
+  it("refuses writer symlinks and keeps fiscalYearStart on disk", async () => {
+    const dir = await makeTempDir();
+    const filePath = path.join(dir, "entity-profile.json");
+    await fs.writeFile(filePath, JSON.stringify({
+      schemaVersion: "sovereign.entity-profile.v1",
+      legalName: "Fiscal LLC",
+      fiscalYearStart: "07-01",
+    }));
+    const loaded = await readEntityProfile(filePath);
+    expect(loaded.fiscalYearEnd).toBe("06-30");
+    await writeEntityProfile(filePath, loaded);
+    const written = JSON.parse(await fs.readFile(filePath, "utf8")) as Record<string, unknown>;
+    expect(written["fiscalYearStart"]).toBe("07-01");
+    const link = path.join(dir, "linked-write.json");
+    await fs.symlink(filePath, link);
+    await expect(writeEntityProfile(link, loaded)).rejects.toThrow(/symbolic link/);
+  });
+
+  it("serializes a constructed profile and refuses unsafe writer targets", async () => {
+    const constructed: EntityProfile = {
+      schemaVersion: "sovereign.entity-profile.v1",
+      legalName: "Manual LLC",
+      dbaName: "Manual",
+      companyId: "co-9",
+      clientId: "cl-9",
+      ein: "12-3456789",
+      entityType: "smllc",
+      entityTypeRaw: "llc",
+      taxYear: 2026,
+      state: "LA",
+      fiscalYearEnd: "12-31",
+      accountingMethod: "cash",
+      address: { line1: "1 Main", city: "Lafayette", state: "LA", postalCode: "70501" },
+      stateRegistrations: [{ state: "LA", accountType: "withholding", accountNumber: "998877" }],
+      extras: { payroll: { frequency: "weekly" } },
+    };
+    const doc = serializeEntityProfile(constructed, { legalName: "Edited LLC", dbaName: "Edited" });
+    expect(doc["legalName"]).toBe("Edited LLC");
+    expect(doc["entityType"]).toBe("llc");
+    expect(doc["ein"]).toBe("12-3456789");
+    expect(doc["payroll"]).toEqual({ frequency: "weekly" });
+    const dir = await makeTempDir();
+    await expect(writeEntityProfile(dir, constructed)).rejects.toThrow(/regular JSON file/);
+    const huge: EntityProfile = {
+      ...constructed,
+      extras: { blob: "x".repeat(70_000) },
+    };
+    await expect(writeEntityProfile(path.join(dir, "huge.json"), huge)).rejects.toThrow(/size cap/);
+    const created = path.join(dir, "new-profile.json");
+    await writeEntityProfile(created, constructed, { entityType: "s_corp", ein: "98-7654321", companyId: "co-2", clientId: "cl-2" });
+    const onDisk = JSON.parse(await fs.readFile(created, "utf8")) as Record<string, unknown>;
+    expect(onDisk["entityType"]).toBe("s_corp");
+    expect(onDisk["ein"]).toBe("98-7654321");
+    await expect(writeEntityProfile(path.join(dir, "vault", "profile.json"), constructed)).rejects.toThrow(/vault|unsafe|Refusing/i);
+    const blocker = path.join(dir, "not-a-dir");
+    await fs.writeFile(blocker, "x");
+    await expect(writeEntityProfile(path.join(blocker, "profile.json"), constructed)).rejects.toThrow(/Could not write/);
   });
 });

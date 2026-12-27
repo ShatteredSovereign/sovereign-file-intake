@@ -15,6 +15,16 @@ export {
   parseEntityProfile,
   readEntityProfile,
 } from "./entityProfile.js";
+export { serializeEntityProfile, writeEntityProfile } from "./entityProfileWrite.js";
+export { EMBEDDED_LICENSE_PUBLIC_KEY, resolveLicensePublicKey } from "./licensePublicKey.js";
+export { verifyLicenseEntitlement } from "./licenseVerify.js";
+export {
+  activateLicenseKey,
+  deactivateLicenseKey,
+  getActiveLicenseStatus,
+  resolveLicenseDataDir,
+} from "./licenseStore.js";
+export type { ActiveLicenseStatus } from "./licenseStore.js";
 export type {
   EntityAccountingMethod,
   EntityProfile,
@@ -22,6 +32,7 @@ export type {
   EntityProfileType,
   EntityStateRegistration,
 } from "./entityProfile.js";
+export type { EntityProfileWritePatch } from "./entityProfileWrite.js";
 export { maskEntityProfile } from "./entityProfileMask.js";
 export type { MaskedEntityProfile, MaskedStateRegistration } from "./entityProfileMask.js";
 export { getDiagnosticCrossHint } from "./crossHints.js";
