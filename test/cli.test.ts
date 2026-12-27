@@ -228,7 +228,7 @@ describe("CLI prototype-name filename hardening", () => {
           stderr: err.stderr ?? "",
         }),
       );
-      expect(result.code).toBe(1);
+      expect(result.code).toBe(2);
       expect(result.stderr).toContain(`Unknown command "${command}"`);
       expect(result.stderr).not.toMatch(/TypeError|at runCli|Node.js v/);
       expect(result.stdout).toBe("");

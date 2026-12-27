@@ -1,5 +1,5 @@
 /**
- * Deterministic, zero-LLM CPA engagement document classifier.
+ * Deterministic CPA engagement document classifier.
  *
  * @packageDocumentation
  */

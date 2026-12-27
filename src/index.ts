@@ -5,6 +5,17 @@
  */
 export { checkUpdate, isNewerVersion } from "./checkUpdate.js";
 export type { CheckUpdateOptions } from "./checkUpdate.js";
+export { computeChangelogDelta, formatChangelogDelta } from "./changelogDelta.js";
+export type { ChangelogDelta, ChangelogDeltaFormat } from "./changelogDelta.js";
+export { parseChangelogMarkdown, parseReleaseManifest } from "./changelogParse.js";
+export type { ChangelogRelease } from "./changelogParse.js";
+export {
+  ENTITY_PROFILE_SCHEMA,
+  EntityProfileError,
+  parseEntityProfile,
+  readEntityProfile,
+} from "./entityProfile.js";
+export type { EntityAccountingMethod, EntityProfile, EntityProfileType } from "./entityProfile.js";
 export { getDiagnosticCrossHint } from "./crossHints.js";
 export {
   buildCpaAutoName,

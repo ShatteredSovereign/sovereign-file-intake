@@ -67,6 +67,15 @@ describe("CLI unknown-flag fail-closed binary regressions", () => {
     }
   });
 
+  it("rejects invalid subcommands and unknown short flags with exit 2", async () => {
+    for (const args of [["not-a-command"], ["-Z"], ["--unknown=1"]]) {
+      const result = await runBin(args);
+      expect(result.code).toBe(2);
+      expect(result.stderr).toContain("Error:");
+      expect(result.stdout).toBe("");
+    }
+  });
+
   it("rejects unknown flags on every subcommand with exit 2", async () => {
     const dir = await makeTempDir();
     const sample = path.join(dir, "sample.txt");
@@ -77,9 +86,12 @@ describe("CLI unknown-flag fail-closed binary regressions", () => {
       ["gaps", "--engagement", "1040_individual", sample, "--bogus"],
       ["route", sample, "--bogus"],
       ["check-update", "--bogus"],
+      ["whats-new", "--bogus"],
       ["update", "--nope"],
       ["feedback", "--bogus"],
       ["--bogus"],
+      ["-Z"],
+      ["inspect", sample, "-Z"],
     ];
     for (const args of cases) {
       const result = await runBin(args);

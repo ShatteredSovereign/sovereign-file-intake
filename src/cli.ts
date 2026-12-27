@@ -11,6 +11,7 @@ import { buildFeedbackUrl, PACKAGE_VERSION, REPO_URL } from "./feedback.js";
 import { runInspect } from "./inspectCli.js";
 import { DEFAULT_MAX_BYTES } from "./router.js";
 import type { FeedbackOptions } from "./types.js";
+import { runWhatsNew } from "./whatsNewCli.js";
 
 export type { CliIo } from "./cliIo.js";
 
@@ -37,7 +38,8 @@ export function renderHelp(interactive: boolean): string {
     "  sovereign-file-intake classify <path...> [--json] [--decode] [--root <dir>]",
     "  sovereign-file-intake gaps --engagement <type> <path...> [--format markdown|json|csv] [--prior <json>] [--checklist <json>] [--root <dir>]",
     "  sovereign-file-intake route <path...> [--json] [--root <dir>]",
-    "  sovereign-file-intake check-update [--apply] [--dry-run] [--json]",
+    "  sovereign-file-intake check-update [--apply] [--dry-run] [--json] [--offline] [--changelog <path>] [--manifest <path>] [--from <version>]",
+    "  sovereign-file-intake whats-new [--dismiss] [--state <path>] [--changelog <path>] [--json] [--all] [--peek]",
     "  sovereign-file-intake update [--dry-run] [--json]",
     "  sovereign-file-intake feedback [--bug | --feature] [--title <text>] [--summary <text>] [--logs <text>]",
     "",
@@ -117,6 +119,7 @@ const COMMAND_HANDLERS: ReadonlyMap<string, CommandHandler> = new Map<string, Co
   ["gaps", runGaps],
   ["route", runRoute],
   ["check-update", runCheckUpdate],
+  ["whats-new", runWhatsNew],
   ["update", runUpdate],
   ["feedback", runFeedback],
 ]);
@@ -144,8 +147,7 @@ function runMetaCommand(command: string, rest: readonly string[], io: CliIo): nu
 
 function unknownCommandExit(command: string, io: CliIo): number {
   if (isOptionToken(command)) return emitUsageError(io, `Unknown option: ${command}`);
-  io.stderr(`Error: Unknown command "${command}". Run with --help for usage.`);
-  return 1;
+  return emitUsageError(io, `Unknown command "${command}". Run with --help for usage.`);
 }
 
 /** Parse CLI arguments and execute the requested intake subcommand. */

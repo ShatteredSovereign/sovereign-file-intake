@@ -55,7 +55,7 @@ export interface CpaMatchedSignal {
   readonly source: "filename" | "extension" | "snippet";
 }
 
-/** Inputs accepted by the zero-LLM CPA document classifier. */
+/** Inputs accepted by the deterministic CPA document classifier. */
 export interface CpaClassifyInput {
   readonly fileName: string;
   readonly detectedType?: string;
