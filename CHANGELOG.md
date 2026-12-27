@@ -12,7 +12,9 @@ and this project adheres to Semantic Versioning.
 - Structured Keep a Changelog sections for `Features`, `Bug fixes`, and `Tax-law updates`.
 - User-initiated `check-update` changelog comparison against the local `CHANGELOG.md` or a user-specified `--changelog` / `--manifest` file, with an aggregated multi-version delta. `--offline` skips the npm registry. No background phone-home, telemetry, or startup fetch.
 - Dismissible first-launch `whats-new` / `--dismiss` state stored in a user-chosen or default config path. Vault, `.vault`, and secret directories are refused with a clear error and non-zero exit.
-- Shared `entity-profile.json` reader (`readEntityProfile` / `parseEntityProfile`) for `schemaVersion: "sovereign.entity-profile.v1"`.
+- Shared `entity-profile.json` reader (`readEntityProfile` / `parseEntityProfile`) for canonical `schemaVersion: "sovereign.entity-profile.v1"`, including `legalName`, optional identity fields, additive unknown-key preservation, and last-4 EIN/account masking.
+- Hardened detached loopback UI (`sfi ui` / `sovereign-file-intake ui`) bound strictly to `127.0.0.1`, with ephemeral `--port 0`, `--no-open`, per-session auth tokens, CSRF protection, security headers, and authenticated `POST /api/shutdown`.
+- Interactive CPA intake workflows in the browser: masked entity-profile load, folder scan and classification, missing-document checklist with TIN hygiene warnings, and client intake packet builder.
 
 ### Bug fixes
 

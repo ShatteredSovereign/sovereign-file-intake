@@ -1,0 +1,113 @@
+/**
+ * Loopback-only HTTP server for `sfi ui`. Binds strictly to 127.0.0.1.
+ *
+ * @packageDocumentation
+ */
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { enforceUiSecurity, generateUiToken, type UiSecrets } from "./uiGuard.js";
+import { HTTP_BAD_REQUEST, HTTP_INTERNAL_ERROR, sendJson } from "./uiHttp.js";
+import { assertUiBindHost, loopbackUiUrl, parseUiPort, UI_BIND_HOST, UI_DEFAULT_PORT } from "./uiLoopback.js";
+import { dispatchUiRequest } from "./uiRoutes.js";
+
+/** Options for starting the local UI server. */
+export interface UiServerOptions {
+  readonly port?: number;
+  readonly host?: string;
+}
+
+/** Running local UI server handle. */
+export interface UiServerHandle {
+  readonly url: string;
+  readonly host: string;
+  readonly port: number;
+  readonly sessionToken: string;
+  readonly csrfToken: string;
+  readonly closed: Promise<void>;
+  close(): Promise<void>;
+}
+
+function boundPort(server: Server, fallback: number): number {
+  const addr = server.address();
+  return typeof addr === "object" && addr !== null ? addr.port : fallback;
+}
+
+function closeServer(server: Server): Promise<void> {
+  return new Promise((resolve, reject) => {
+    server.close((err) => {
+      if (err) reject(err);
+      else resolve();
+    });
+    server.closeAllConnections();
+  });
+}
+
+/** Parse a request URL against the loopback origin. */
+export function parseUiRequestUrl(reqUrl: string | undefined): URL | null {
+  try {
+    return new URL(reqUrl ?? "/", "http://127.0.0.1");
+  } catch (err) {
+    void err;
+    return null;
+  }
+}
+
+function listen(server: Server, port: number, host: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, host, () => {
+      resolve();
+    });
+  });
+}
+
+function handleUiRequest(
+  req: IncomingMessage,
+  res: ServerResponse,
+  ctx: { readonly secrets: UiSecrets; readonly port: number; readonly requestShutdown: () => void },
+): void {
+  const url = parseUiRequestUrl(req.url);
+  if (url === null) {
+    sendJson(res, HTTP_BAD_REQUEST, { error: "Invalid request URL." });
+    return;
+  }
+  if (!enforceUiSecurity({ req, res, port: ctx.port, secrets: ctx.secrets, url })) return;
+  void dispatchUiRequest(req, res, url, ctx).catch(() => {
+    if (!res.headersSent) sendJson(res, HTTP_INTERNAL_ERROR, { error: "UI request failed." });
+  });
+}
+
+function attachHandler(server: Server, secrets: UiSecrets, fallbackPort: number, requestShutdown: () => void): void {
+  server.on("request", (req, res) => {
+    handleUiRequest(req, res, { secrets, port: boundPort(server, fallbackPort), requestShutdown });
+  });
+}
+
+function createClose(server: Server, resolveClosed: () => void): () => Promise<void> {
+  let closing: Promise<void> | null = null;
+  return async (): Promise<void> => {
+    if (closing !== null) return closing;
+    closing = closeServer(server).then(() => {
+      resolveClosed();
+    });
+    return closing;
+  };
+}
+
+/** Start the local UI on 127.0.0.1 and return tokens plus a close handle. */
+export async function startUiServer(options: UiServerOptions = {}): Promise<UiServerHandle> {
+  const host = assertUiBindHost(options.host ?? UI_BIND_HOST);
+  const requested = parseUiPort(options.port === undefined ? String(UI_DEFAULT_PORT) : String(options.port));
+  const secrets: UiSecrets = { sessionToken: generateUiToken(), csrfToken: generateUiToken() };
+  const server = createServer();
+  let resolveClosed: () => void = () => undefined;
+  const closed = new Promise<void>((resolve) => {
+    resolveClosed = resolve;
+  });
+  const close = createClose(server, resolveClosed);
+  attachHandler(server, secrets, requested, () => {
+    void close();
+  });
+  await listen(server, requested, host);
+  const port = boundPort(server, requested);
+  return { url: loopbackUiUrl(port), host, port, sessionToken: secrets.sessionToken, csrfToken: secrets.csrfToken, closed, close };
+}

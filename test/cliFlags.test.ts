@@ -89,6 +89,8 @@ describe("CLI unknown-flag fail-closed binary regressions", () => {
       ["whats-new", "--bogus"],
       ["update", "--nope"],
       ["feedback", "--bogus"],
+      ["ui", "--bogus"],
+      ["ui", "--no-open", "--nope"],
       ["--bogus"],
       ["-Z"],
       ["inspect", sample, "-Z"],
@@ -171,6 +173,7 @@ describe("CLI unknown-flag fail-closed binary regressions", () => {
       { args: ["feedback", "--title"], needle: "--title requires a value." },
       { args: ["feedback", "--summary"], needle: "--summary requires a value." },
       { args: ["feedback", "--logs"], needle: "--logs requires a value." },
+      { args: ["ui", "--port"], needle: "--port requires a value." },
     ];
     for (const item of cases) {
       const result = await runBin(item.args);

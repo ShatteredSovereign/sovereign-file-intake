@@ -4,28 +4,37 @@
  * @packageDocumentation
  */
 import * as fs from "node:fs/promises";
+import { pickAlias } from "./entityProfileAlias.js";
+import { assertSafeTree, assignSafeProperty, cloneJson, isRecord } from "./entityProfileSafe.js";
+import { parseOptionalAddress, parseStateRegistrations } from "./entityProfileShape.js";
 import {
-  isRecord,
   parseAccountingMethod,
-  parseEin,
-  parseEntityName,
-  parseEntityType,
-  parseFilingState,
+  parseDbaName,
   parseFiscalYearEnd,
-  parseMetadata,
-  parseTaxYear,
-  requireString,
+  parseLegalName,
+  parseOptionalEin,
+  parseOptionalEntityType,
+  parseOptionalId,
+  parseOptionalState,
+  parseOptionalTaxYear,
 } from "./entityProfileValidate.js";
 import { ENTITY_PROFILE_SCHEMA, EntityProfileError, type EntityProfile } from "./entityProfileTypes.js";
 import { classifyUnsafePath, unsafePathMessage } from "./safePath.js";
 
 export { ENTITY_PROFILE_SCHEMA, EntityProfileError } from "./entityProfileTypes.js";
-export type { EntityAccountingMethod, EntityProfile, EntityProfileType } from "./entityProfileTypes.js";
+export type {
+  EntityAccountingMethod,
+  EntityProfile,
+  EntityProfileAddress,
+  EntityProfileType,
+  EntityStateRegistration,
+} from "./entityProfileTypes.js";
 
 const MAX_PROFILE_BYTES = 65_536;
-const REQUIRED_KEYS = [
-  "schemaVersion", "entityName", "entityType", "taxYear", "filingState", "fiscalYearEnd", "accountingMethod",
-] as const;
+const CANONICAL_KEYS: ReadonlySet<string> = new Set([
+  "schemaVersion", "legalName", "dbaName", "companyId", "clientId", "ein", "entityType",
+  "taxYear", "state", "fiscalYearEnd", "accountingMethod", "address", "stateRegistrations",
+]);
 
 function parseJsonText(text: string): unknown {
   try {
@@ -35,35 +44,54 @@ function parseJsonText(text: string): unknown {
   }
 }
 
+function shownSchema(value: unknown): string {
+  return typeof value === "string" ? value : "missing";
+}
+
 function assertSchemaVersion(record: Record<string, unknown>): void {
-  const version = record["schemaVersion"];
+  const version = pickAlias(record, ["schemaVersion", "schema"], "schemaVersion");
   if (version !== ENTITY_PROFILE_SCHEMA) {
-    const shown = typeof version === "string" ? version : "missing";
-    throw new EntityProfileError("unsupported_schema", `Unsupported entity-profile schemaVersion: ${shown}.`);
+    throw new EntityProfileError("unsupported_schema", `Unsupported entity-profile schemaVersion: ${shownSchema(version)}.`);
   }
 }
 
-function assertRequiredKeys(record: Record<string, unknown>): void {
-  for (const key of REQUIRED_KEYS) {
-    if (!(key in record)) throw new EntityProfileError("missing_field", `entity-profile.${key} is required.`);
+function collectExtras(record: Record<string, unknown>): Record<string, unknown> {
+  const extras: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(record)) {
+    if (!CANONICAL_KEYS.has(key)) assignSafeProperty(extras, key, cloneJson(value));
   }
+  return extras;
+}
+
+function optionalIdentity(record: Record<string, unknown>): Pick<EntityProfile, "dbaName" | "companyId" | "clientId"> {
+  const out: { dbaName?: string; companyId?: string; clientId?: string } = {};
+  const dbaName = parseDbaName(record);
+  const companyId = parseOptionalId(record, "companyId");
+  const clientId = parseOptionalId(record, "clientId");
+  if (dbaName !== undefined) out.dbaName = dbaName;
+  if (companyId !== undefined) out.companyId = companyId;
+  if (clientId !== undefined) out.clientId = clientId;
+  return out;
 }
 
 function profileFromRecord(value: Record<string, unknown>): EntityProfile {
+  assertSafeTree(value);
   assertSchemaVersion(value);
-  assertRequiredKeys(value);
-  const entityType = parseEntityType(requireString(value, "entityType"));
-  return {
+  const extras = collectExtras(value);
+  return Object.assign({
     schemaVersion: ENTITY_PROFILE_SCHEMA,
-    entityName: parseEntityName(requireString(value, "entityName")),
-    ein: parseEin(value, entityType),
-    entityType,
-    taxYear: parseTaxYear(value["taxYear"]),
-    filingState: parseFilingState(requireString(value, "filingState")),
-    fiscalYearEnd: parseFiscalYearEnd(requireString(value, "fiscalYearEnd")),
-    accountingMethod: parseAccountingMethod(requireString(value, "accountingMethod")),
-    metadata: parseMetadata(value["metadata"]),
-  };
+    legalName: parseLegalName(value),
+    ...optionalIdentity(value),
+    ein: parseOptionalEin(value),
+    entityType: parseOptionalEntityType(value),
+    taxYear: parseOptionalTaxYear(value),
+    state: parseOptionalState(value),
+    fiscalYearEnd: parseFiscalYearEnd(value),
+    accountingMethod: parseAccountingMethod(value),
+    address: parseOptionalAddress(value["address"]),
+    stateRegistrations: parseStateRegistrations(value),
+    extras,
+  }, extras);
 }
 
 /** Parse and strictly validate a `sovereign.entity-profile.v1` JSON value or string. */

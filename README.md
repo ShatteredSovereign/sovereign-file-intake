@@ -79,6 +79,10 @@ sovereign-file-intake feedback --bug --title "Unexpected route" --summary "..."
 sovereign-file-intake classify ./uploads/* --json
 sovereign-file-intake gaps --engagement 1040_individual ./uploads/* --format markdown
 sovereign-file-intake route ./uploads/* --json
+
+# Hardened loopback CPA intake UI (127.0.0.1 only)
+sovereign-file-intake ui --port 0
+sfi ui --no-open
 ```
 
 ## Library Usage
@@ -107,7 +111,15 @@ const decision = await inspectFile("./uploads/report.docx", {
 
 const profile = await readEntityProfile("./engagement/entity-profile.json");
 // profile.schemaVersion === "sovereign.entity-profile.v1"
+// profile.legalName is required; entityName remains a read alias
+// profile.ein is optional and normalized to XX-XXXXXXX
 ```
+
+## Loopback CPA Intake UI
+
+`sfi ui` starts a local HTTP server bound strictly to `127.0.0.1`. The default `--port 0` asks the OS for an ephemeral port. `--no-open` skips the browser for headless runs. Each process mints a session token and a CSRF token. API calls require the session token; mutating requests also require the CSRF header plus loopback `Host`/`Origin` checks. `POST /api/shutdown` stops the server cleanly.
+
+The UI loads shared `entity-profile.json`, scans a client folder with the same path confinement as the CLI, shows CPA classifications, missing-document checklists, and TIN hygiene warnings, and can write a client intake packet to a safe output directory. EIN/TIN values display as last-4 masks (`**-***1234`) and state account numbers display as `****` plus the last 4. Raw identifiers never appear in logs, API responses, packet exports, or the browser.
 
 ## CPA Engagement Intake
 
